@@ -105,6 +105,12 @@ let
     </clickhouse>
   '';
 
+  flowPorts = [
+    2055
+    4739
+    6343
+  ];
+
   flowInput = decoder: port: {
     type = "udp";
     inherit decoder;
@@ -170,6 +176,56 @@ let
       server = "redis:6379";
     };
   };
+
+  # readiness gates. the oci-containers module only orders the units on each
+  # other, and "started" there means conmon is up, not that the service inside
+  # answers. at boot kafka needs ~10s before it accepts connections, so the
+  # orchestrator exits, Requires= propagates the failure and systemd kills the
+  # inlet/outlet/console mid-start, and podman/netavark leaks the DNAT rules of
+  # the container it was tearing down (containers/podman#27516). the leaked
+  # rules sit ahead of the live ones, so every flow packet is forwarded to an
+  # address nobody owns and akvorado records nothing. waiting for the real
+  # service keeps the start sequence clean so the leak never triggers.
+  waitFor =
+    container: probe:
+    pkgs.writeShellScript "wait-for-${container}" ''
+      for _ in $(${pkgs.coreutils}/bin/seq 120); do
+        ip=$(${pkgs.podman}/bin/podman inspect \
+          -f '{{.NetworkSettings.Networks.${net}.IPAddress}}' ${container} 2>/dev/null || true)
+        if [ -n "$ip" ] && ${probe}; then
+          exit 0
+        fi
+        ${pkgs.coreutils}/bin/sleep 1
+      done
+      echo "${container} not ready after 120s" >&2
+      exit 1
+    '';
+  tcpUp =
+    port:
+    ''${pkgs.coreutils}/bin/timeout 2 ${pkgs.bash}/bin/bash -c "exec 3<>/dev/tcp/$ip/${toString port}" 2>/dev/null'';
+  httpOk =
+    port: path: ''${pkgs.curl}/bin/curl -fsS -m 2 -o /dev/null "http://$ip:${toString port}${path}"'';
+
+  kafkaUp = waitFor "kafka" (tcpUp 9092);
+  clickhouseUp = waitFor "clickhouse" (tcpUp 9000);
+  # the orchestrator's healthcheck also covers its clickhouse connection
+  orchestratorUp = waitFor "akvorado-orchestrator" (httpOk 8080 "/api/v0/healthcheck");
+
+  # belt and braces for the same podman bug: by the time this runs the
+  # module's own pre-start has removed the previous inlet container, so any
+  # netavark rule still forwarding a flow port is stale and would shadow the
+  # rules about to be added for the new container.
+  purgeStaleFlowForwards = pkgs.writeShellScript "purge-stale-flow-forwards" ''
+    ${pkgs.iptables}/bin/iptables-save -t nat \
+      | ${pkgs.gnugrep}/bin/grep -E '^-A NETAVARK-.* --dport (${
+        lib.concatMapStringsSep "|" toString flowPorts
+      }) ' \
+      | ${pkgs.gnused}/bin/sed 's/^-A/-D/' \
+      | while read -r rule; do
+          echo "removing stale forward: $rule"
+          eval "${pkgs.iptables}/bin/iptables -t nat $rule"
+        done
+  '';
 
   containerNames = [
     "kafka"
@@ -242,7 +298,10 @@ in
     akvorado-orchestrator = {
       inherit image;
       extraOptions = [ "--network=${net}" ];
-      dependsOn = [ "kafka" ];
+      dependsOn = [
+        "kafka"
+        "clickhouse"
+      ];
       cmd = [
         "orchestrator"
         "/etc/akvorado/akvorado.yaml"
@@ -265,11 +324,7 @@ in
         "http://akvorado-orchestrator:8080"
       ];
       volumes = [ "akvorado-run:/run/akvorado" ];
-      ports = [
-        "2055:2055/udp"
-        "4739:4739/udp"
-        "6343:6343/udp"
-      ];
+      ports = map (p: "${toString p}:${toString p}/udp") flowPorts;
     };
 
     akvorado-outlet = {
@@ -372,11 +427,24 @@ in
       ];
     }))
     {
-      podman-akvorado-inlet.serviceConfig.ExecStartPost = [
-        "-${pkgs.conntrack-tools}/bin/conntrack -D -p udp --dport 2055"
-        "-${pkgs.conntrack-tools}/bin/conntrack -D -p udp --dport 4739"
-        "-${pkgs.conntrack-tools}/bin/conntrack -D -p udp --dport 6343"
+      podman-akvorado-orchestrator.serviceConfig.ExecStartPre = lib.mkAfter [
+        kafkaUp
+        clickhouseUp
       ];
+      podman-akvorado-outlet.serviceConfig.ExecStartPre = lib.mkAfter [ orchestratorUp ];
+      podman-akvorado-console.serviceConfig.ExecStartPre = lib.mkAfter [ orchestratorUp ];
+      podman-akvorado-inlet.serviceConfig = {
+        ExecStartPre = lib.mkAfter [
+          orchestratorUp
+          purgeStaleFlowForwards
+        ];
+        # exporters send a steady udp stream, so conntrack entries pinned to a
+        # previous container's address outlive its removal; drop them once the
+        # new container's rules are in place
+        ExecStartPost = map (
+          p: "-${pkgs.conntrack-tools}/bin/conntrack -D -p udp --dport ${toString p}"
+        ) flowPorts;
+      };
     }
   ];
 

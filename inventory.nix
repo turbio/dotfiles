@@ -389,8 +389,10 @@
     };
     bigdev = {
       host = "joast";
-      # edges dnat public :2200 here
-      expose = [ { port = 22; } ];
+      expose = [
+        { port = 22; } # edges dnat public :2200 here
+        { port = 8081; } # HTTP behind nibble.turb.io on joast
+      ];
       egress = true;
       # nixcache.int.turb.io
       allow = [

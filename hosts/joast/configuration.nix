@@ -240,7 +240,10 @@ in
     forceSSL = true;
     useACMEHost = "turb.io";
     http2 = true;
-    locations."/".proxyPass = "http://127.0.0.1:8081";
+    extraConfig = ''
+      client_max_body_size 100m;
+    '';
+    locations."/".proxyPass = "http://${inventory.vms.bigdev.addr.ip4}:8081";
   };
 
   security.acme.certs."nice.meme".email = "nicememe@nice.meme";

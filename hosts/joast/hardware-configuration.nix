@@ -149,12 +149,6 @@
             mountpoint = "/";
           };
         };
-        swap = {
-          size = "128G";
-          content = {
-            type = "swap";
-          };
-        };
       };
     };
   };

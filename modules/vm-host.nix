@@ -239,12 +239,19 @@ in
             '';
             dropin = {
               overrideStrategy = "asDropin";
-              serviceConfig.ExecStartPre = [ "${guard}" ];
+              serviceConfig.ExecStartPre = lib.mkIf (paths != [ ]) [ "${guard}" ];
             };
           in
           lib.optionalAttrs (paths != [ ]) {
             "microvm@${name}" = dropin;
-            "microvm-virtiofsd@${name}" = dropin;
+          }
+          // {
+            # virtiofsd execs current/bin/virtiofsd-run but upstream only orders
+            # it after install-microvm (which repoints `current`) without
+            # pulling it in, so started alone it'd run last gen's share list
+            "microvm-virtiofsd@${name}" = dropin // {
+              unitConfig.Requires = [ "install-microvm-${name}.service" ];
+            };
           }
         ) myVms
       );

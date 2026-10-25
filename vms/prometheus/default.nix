@@ -11,6 +11,32 @@ let
     "192.168.50.1"
     inventory.appliances.crs305.wan.ip4
   ];
+
+  # blackbox large-payload icmp probes live in the pingexp vm (:9115). one job
+  # per module; the usual blackbox multi-target relabel turns each probe target
+  # into its own series with the real target as the instance label.
+  mkPingLarge = module: {
+    job_name = "ping_${module}";
+    scrape_interval = "15s";
+    scrape_timeout = "10s";
+    metrics_path = "/probe";
+    params.module = [ module ];
+    static_configs = [ { targets = inventory.probeTargets; } ];
+    relabel_configs = [
+      {
+        source_labels = [ "__address__" ];
+        target_label = "__param_target";
+      }
+      {
+        source_labels = [ "__param_target" ];
+        target_label = "instance";
+      }
+      {
+        target_label = "__address__";
+        replacement = "${inventory.vms.pingexp.addr.ip4}:9115";
+      }
+    ];
+  };
 in
 {
   services.prometheus = {
@@ -265,6 +291,19 @@ in
           }
         ];
       }
+      {
+        # mikrotik-native exporter (routeros api): per-interface errors, sfp
+        # optics (rx/tx power + temperature) and board health — the switch-chip
+        # fcs and sfp temperature that the snmp if_mib walk above can't see
+        job_name = "mikrotik";
+        scrape_interval = "60s";
+        scrape_timeout = "30s";
+        static_configs = [ { targets = [ "${inventory.vms.mikrotikexp.addr.ip4}:9436" ]; } ];
+      }
+    ]
+    ++ map mkPingLarge [
+      "icmp_1400"
+      "icmp_1472"
     ];
   };
 }

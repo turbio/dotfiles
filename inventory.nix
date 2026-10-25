@@ -189,6 +189,10 @@
       arch = "aarch64-linux";
       secrets = [ "userpassword" ];
     };
+    misery = {
+      arch = "x86_64-linux";
+      secrets = [ "userpassword" ];
+    };
     spooky = {
       arch = "x86_64-linux";
       secrets = [ "userpassword" ];
@@ -258,6 +262,15 @@
             { vm = "prometheus"; }
           ];
         }
+        {
+          # blackbox exporter: large-payload icmp probes (vms/pingexp)
+          port = 9115;
+          to = [
+            { network = "lan"; }
+            { network = "tailscale"; }
+            { vm = "prometheus"; }
+          ];
+        }
       ];
       egress = true;
       # the wan-probe aliases (192.168.100-102.x, dst-natted at the ccr) are
@@ -301,6 +314,30 @@
         { cidr = "192.168.1.0/24"; }
       ];
     };
+    mikrotikexp = {
+      host = "joast";
+      expose = [
+        {
+          port = 9436;
+          to = [
+            { network = "lan"; }
+            { network = "tailscale"; }
+            { vm = "prometheus"; }
+          ];
+        }
+      ];
+      # polls the routeros api (tcp 8728) of the ccr + both switches: the ccr
+      # and crs326 sit on the lan, the crs305 lives on the wan side at
+      # 192.168.1.69 (rfc1918, so plain egress wouldn't cover it)
+      allow = [
+        { network = "lan"; }
+        { cidr = "192.168.1.0/24"; }
+      ];
+      # the shared read-only routeros api password (see vms/mikrotikexp). create
+      # with `agenix -e mikrotik-exporter-password.age` and declare it in
+      # secrets/secrets.nix — eval asserts the .age file exists.
+      secrets = [ "mikrotik-exporter-password" ];
+    };
     prometheus = {
       host = "joast";
       persistVar = true;
@@ -321,6 +358,7 @@
         { vm = "pushgateway"; }
         { vm = "pingexp"; }
         { vm = "snmpexp"; }
+        { vm = "mikrotikexp"; }
         {
           machine = "joast";
           ports = [

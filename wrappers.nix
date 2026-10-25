@@ -59,8 +59,46 @@
     };
   };
   zsh = {
-    settings.env = { };
+    # own the whole config: skip the host's /etc/zprofile and /etc/zshrc so
+    # the shell behaves the same everywhere. /etc/zshenv is read before this
+    # and still provides a nixos host's session environment (PATH, fpath)
+    ".zshenv".content = ''
+      setopt no_global_rcs
+    '';
     ".zshrc".content = ''
+      # what nixos' /etc/zshrc used to provide
+
+      if [[ "$TERM" == dumb ]]; then
+        unsetopt zle prompt_cr prompt_subst
+        PS1='$ '
+        return
+      fi
+
+      # keyboard defaults (was /etc/zinputrc)
+      [[ -n "$terminfo[khome]" ]] && bindkey "$terminfo[khome]" beginning-of-line
+      [[ -n "$terminfo[kend]" ]] && bindkey "$terminfo[kend]" end-of-line
+      [[ -n "$terminfo[kich1]" ]] && bindkey "$terminfo[kich1]" overwrite-mode
+      [[ -n "$terminfo[kdch1]" ]] && bindkey "$terminfo[kdch1]" delete-char
+      [[ -n "$terminfo[kpp]" ]] && bindkey "$terminfo[kpp]" beginning-of-buffer-or-history
+      [[ -n "$terminfo[knp]" ]] && bindkey "$terminfo[knp]" end-of-buffer-or-history
+
+      # direnv from the environment, not baked in: direnv's install checks run
+      # under zsh, so referencing it from the wrapped zsh would cycle in the
+      # host overlay
+      (( $+commands[direnv] )) && eval "$(direnv hook zsh)"
+
+      # nix-index command-not-found, on machines that carry the database
+      if (( $+commands[nix-locate] )); then
+        _cnf="''${commands[nix-locate]:A:h}/../etc/profile.d/command-not-found.sh"
+        [[ -f "$_cnf" ]] && source "$_cnf"
+        unset _cnf
+      fi
+
+      (( $+commands[dircolors] )) && eval "$(dircolors -b)"
+
+      alias l='ls -alh'
+      alias ll='ls -l'
+
       ${builtins.readFile ./config/zsh/zshrc}
 
       autoload -U bashcompinit && bashcompinit
@@ -84,6 +122,10 @@
       bindkey -M vicmd '^[[1;5C' forward-word
       bindkey -M vicmd '^[[1;5D' backward-word
       bindkey -M vicmd '^[[3;5~' kill-word
+      bindkey -M viins '^[[3~' delete-char
+      bindkey -M vicmd '^[[3~' delete-char
+      bindkey -M viins '^[[H' beginning-of-line
+      bindkey -M viins '^[[F' end-of-line
 
       # terminal title + cwd reporting
       if [[ "$TERM" != (dumb|linux) ]]; then

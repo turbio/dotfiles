@@ -33,6 +33,13 @@ in
   "forgejo-api-token.age".publicKeys = all;
 
   "ipinfo-token.age".publicKeys = all;
+
+  # shared read-only routeros api password for the mikrotik exporter
+  # (vms/mikrotikexp)
+  "mikrotik-exporter-password.age".publicKeys = [
+    me
+    joast
+  ];
   "nix-builders-ssh-key.age".publicKeys = all;
 
   "syncthing-cert.age".publicKeys = all;

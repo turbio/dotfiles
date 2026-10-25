@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-MARK='# devshell: exec nix-profile zsh'
+MARK='# INJECTED_EXEC_INTO_WRAPPED_SHELL'
 
 inject() {
   grep -qF "$MARK" "$1" 2>/dev/null && return
@@ -9,7 +9,8 @@ inject() {
 
 $MARK
 case \$- in *i*)
-  if [ -z "\${NO_DEVSHELL:-}" ] && [ -x "\$HOME/.nix-profile/bin/zsh" ]; then
+  if [ -z "\${NO_DEVSHELL:-}" ] && [ "\${SHELL:-}" != "\$HOME/.nix-profile/bin/zsh" ] \\
+    && [ -x "\$HOME/.nix-profile/bin/zsh" ]; then
     export SHELL="\$HOME/.nix-profile/bin/zsh"
     exec "\$SHELL" -l
   fi ;;
@@ -23,3 +24,6 @@ inject "$HOME/.profile"
 for f in .bash_profile .bash_login; do
   if [ -e "$HOME/$f" ]; then inject "$HOME/$f"; break; fi
 done
+# zsh logins skip all of the above. the wrapped zsh brings its own ZDOTDIR so
+# it never reads this back
+inject "$HOME/.zshrc"

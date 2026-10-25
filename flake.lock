@@ -261,11 +261,11 @@
       },
       "locked": {
         "dir": "dots.turb.io",
-        "lastModified": 1730809670,
-        "narHash": "sha256-aNMhCUzbZVPj7OB7qFMIVGtiDBw232zKgKkcKde5j1A=",
+        "lastModified": 1792525913,
+        "narHash": "sha256-qXOI2txCmsbTmFAfYc+JYeb5l28AIM3DS6dSYMzQ7x4=",
         "owner": "turbio",
         "repo": "flippyflops",
-        "rev": "38dd01b342033a5668d34d2d5d8d9fc37124f26c",
+        "rev": "6b34e98e4f0c5eeb3a767e02298e38ef9b1b63c4",
         "type": "github"
       },
       "original": {

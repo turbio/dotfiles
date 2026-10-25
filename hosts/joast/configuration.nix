@@ -41,7 +41,30 @@ in
     ];
   };
 
-  boot.kernelModules = [ "tcp_bbr" ];
+  boot.kernelModules = [
+    "tcp_bbr"
+    "intel-uncore-frequency"
+  ];
+
+  # bios lets the mesh scale 1.2-2.4ghz but pcode parks it at 2.4 anyway and
+  # that's ~30w at idle. 1.6 is where the curve flattens. hpe firmware hides hwp
+  # epp so epb is the only hint hwp gets
+  systemd.services.uncore-cap = {
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      for p in /sys/devices/system/cpu/intel_uncore_frequency/package_*; do
+        echo 1600000 > $p/max_freq_khz
+      done
+      for c in /sys/devices/system/cpu/cpu[0-9]*/power/energy_perf_bias; do
+        echo 8 > $c
+      done
+    '';
+  };
+
   boot.kernelParams = [
     # single tenant, skylake pays dearly for these on every vm exit
     "mitigations=off"
@@ -243,7 +266,7 @@ in
     extraConfig = ''
       client_max_body_size 100m;
     '';
-    locations."/".proxyPass = "http://${inventory.vms.bigdev.addr.ip4}:8081";
+    locations."/".proxyPass = "http://${inventory.vms.bigbuild.addr.ip4}:8081";
   };
 
   security.acme.certs."nice.meme".email = "nicememe@nice.meme";

@@ -1,4 +1,7 @@
 { lib, pkgs, ... }:
+let
+  bigdevKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKgLEls1igehuR4NNp4Yoh8k2kO+bO9rCoZDkLuE8qiB turbio@bigdev";
+in
 {
   microvm.balloon = true;
 
@@ -31,8 +34,12 @@
     isNormalUser = true;
     extraGroups = [ "wheel" ];
     openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKgLEls1igehuR4NNp4Yoh8k2kO+bO9rCoZDkLuE8qiB turbio@bigdev"
+      bigdevKey
     ];
+  };
+  users.users.tessa = {
+    openssh.authorizedKeys.keys = [ bigdevKey ];
+    isNormalUser = true;
   };
   security.sudo.wheelNeedsPassword = false;
 }

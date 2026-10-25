@@ -354,6 +354,14 @@ in
           ${egressRules}    ct state established,related accept
             counter drop
           }
+
+          # tailnet peers don't route the vm range back, so anything a vm
+          # sends into the tailnet leaves as the host
+          chain vm-snat {
+            type nat hook postrouting priority srcnat; policy accept;
+            oifname "tailscale0" ip saddr ${inv.net.vm.cidr4} masquerade
+            oifname "tailscale0" ip6 saddr ${inv.net.vm.ula} masquerade
+          }
         '';
       };
     })

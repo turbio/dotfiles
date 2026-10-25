@@ -391,11 +391,12 @@
       host = "joast";
       expose = [
         { port = 22; } # edges dnat public :2200 here
-        { port = 8081; } # HTTP behind nibble.turb.io on joast
       ];
       egress = true;
-      # nixcache.int.turb.io
       allow = [
+        # instantfill-vm on the tailnet
+        { cidr = "100.122.253.79/32"; }
+        # nixcache.int.turb.io
         {
           machine = "joast";
           ports = [ 443 ];
@@ -410,6 +411,27 @@
         # dev box, losing the last few seconds on a host crash is fine
         sync = "disabled";
         # the guest has 200G to cache with, don't keep a second copy in arc
+        primarycache = "metadata";
+      };
+    };
+    bigbuild = {
+      host = "joast";
+      expose = [
+        { port = 22; }
+        { port = 8081; } # HTTP behind nibble.turb.io on joast
+      ];
+      egress = true;
+      allow = [
+        {
+          machine = "joast";
+          ports = [ 443 ];
+        }
+      ];
+      vcpu = 64;
+      mem = 204800;
+      rootDisk = 10 * 1024 * 1024;
+      zfs = {
+        sync = "disabled";
         primarycache = "metadata";
       };
     };

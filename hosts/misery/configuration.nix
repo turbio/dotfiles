@@ -1,8 +1,16 @@
-{ pkgs, ... }:
+{ pkgs, repos, ... }:
 let
   lock = pkgs.callPackage ../../packages/lock.nix { };
 in
 {
+  imports = [
+    repos.nixos-hardware.nixosModules.gpd-pocket-4
+    ./gpd-audio-dsp.nix
+  ];
+
+  # 4g module
+  networking.modemmanager.enable = true;
+
   systemd.services.kanata-internal.serviceConfig.ExecStartPre =
     "+${pkgs.acl}/bin/setfacl -m g:uinput:rw /dev/uinput";
 
@@ -137,6 +145,7 @@ in
   environment.systemPackages = [
     pkgs.swaylock
     pkgs.brightnessctl
+    pkgs.modem-manager-gui
     lock
   ];
 

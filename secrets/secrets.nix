@@ -6,6 +6,7 @@ let
   ballos = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJWYDyDSh9zG0qFoJHMOM0W4QnXPsPZ7Z2D/QkdOQYIq";
   curly = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINLLasBaQX/IdGPbnrD5TyPKHOBwaSnZNC9irMv16Bi1";
   itoh = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMRyt+V0ZWL+ISnC7J/d07Sj8k8/yZn2pkFCDC16XTvA";
+  misery = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINdQCnd7N52epqbs9nP36nH3zLi1JBJe3bcGhSjUWRO0";
   joast = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBOJ/J+mKaSFqz6HwYJv0jNhfNRGKdWydZaCDfW5iAdK";
   all = [
     me
@@ -16,6 +17,7 @@ let
     joast
     curly
     itoh
+    misery
   ];
 in
 {

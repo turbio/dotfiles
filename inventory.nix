@@ -192,6 +192,9 @@
     misery = {
       arch = "x86_64-linux";
       secrets = [ "userpassword" ];
+      font = "Cascadia Mono";
+      gaps = 0;
+      rounding = 0;
     };
     spooky = {
       arch = "x86_64-linux";

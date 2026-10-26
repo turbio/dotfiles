@@ -1,4 +1,25 @@
-{ pkgs, lib, ... }:
+{
+  pkgs,
+  lib,
+  # the host's inventory entry, for per-host tweaks:
+  #   font: replaces terminus in the terminals, launcher, bar and notifications
+  #   gaps: niri's gaps between windows
+  #   rounding: niri's window corner radius
+  machine ? { },
+  ...
+}:
+let
+  font = machine.font or null;
+  gaps = machine.gaps or 10;
+  rounding = machine.rounding or 6;
+  fontOr = default: if font == null then default else font;
+  withFont =
+    name: path: from:
+    if font == null then
+      builtins.path { inherit path name; }
+    else
+      pkgs.writeText name (builtins.replaceStrings [ from ] [ font ] (builtins.readFile path));
+in
 {
   ghostty = {
     settings = {
@@ -32,7 +53,7 @@
 
       confirm-close-surface = false;
 
-      font-family = "Terminus (TTF)";
+      font-family = fontOr "Terminus (TTF)";
       font-size = 9;
       font-style-italic = "Bold";
       adjust-cell-height = -2;
@@ -53,10 +74,7 @@
     };
   };
   mako = {
-    configFile.path = builtins.path {
-      path = ./config/mako/config;
-      name = "mako-config";
-    };
+    configFile.path = withFont "mako-config" ./config/mako/config "Terminus";
   };
   zsh = {
     # own the whole config: skip the host's /etc/zprofile and /etc/zshrc so
@@ -153,7 +171,7 @@
   fuzzel = {
     settings = {
       main = {
-        font = "terminus:size=13,monospace";
+        font = "${fontOr "terminus"}:size=13,monospace";
       };
     };
   };
@@ -195,7 +213,7 @@
     };
     font.size = 7;
     font.bold = {
-      family = "Terminus";
+      family = fontOr "Terminus";
       style = "Bold";
     };
     font.glyph_offset = {
@@ -203,11 +221,11 @@
       y = 0;
     };
     font.italic = {
-      family = "Terminus";
+      family = fontOr "Terminus";
       style = "Bold";
     };
     font.normal = {
-      family = "Terminus";
+      family = fontOr "Terminus";
       style = "normal";
     };
     font.offset = {
@@ -235,10 +253,7 @@
   };
   waybar = {
     settings = import ./waybar.nix { inherit pkgs lib; };
-    "style.css".path = builtins.path {
-      path = ./config/waybar/style.css;
-      name = "waybar-style.css";
-    };
+    "style.css".path = withFont "waybar-style.css" ./config/waybar/style.css "Terminus";
   };
   niri = {
     "config.kdl".content = ''
@@ -256,7 +271,7 @@
       }
 
       layout {
-          gaps 10
+          gaps ${toString gaps}
           center-focused-column "never"
 
           shadow {
@@ -298,7 +313,7 @@
       window-rule {
           open-floating true
 
-          geometry-corner-radius 6
+          geometry-corner-radius ${toString rounding}
           clip-to-geometry true
       }
 

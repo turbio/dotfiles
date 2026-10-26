@@ -1,6 +1,13 @@
-{ pkgs, repos, ... }:
+{
+  pkgs,
+  lib,
+  repos,
+  inventory,
+  ...
+}:
 let
   lock = pkgs.callPackage ../../packages/lock.nix { };
+  fontpick = pkgs.callPackage ../../packages/fontpick.nix { };
 in
 {
   imports = [
@@ -32,6 +39,22 @@ in
   networking.networkmanager.enable = true;
 
   isDesktop = true;
+
+  # every nerd font, for auditioning
+  fonts.packages = [
+    pkgs.cascadia-code
+  ]
+  ++ lib.filter lib.isDerivation (lib.attrValues pkgs.nerd-fonts);
+
+  fonts.fontconfig.defaultFonts =
+    let
+      f = [ inventory.machines.misery.font ];
+    in
+    lib.mkForce {
+      monospace = f;
+      serif = f;
+      sansSerif = f;
+    };
 
   fileSystems =
     let
@@ -147,6 +170,7 @@ in
     pkgs.brightnessctl
     pkgs.modem-manager-gui
     lock
+    fontpick
   ];
 
   systemd.user.services.swayidle = {

@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# audition and cull fonts live in the current alacritty window
+#
+#   fontpick          nerd font mono families
+#   fontpick -a       every monospace family fontconfig knows about
+#   fontpick -l       print what's survived the cull so far
+#   fontpick --reset  forget the cull and start over
+#
+# arrows preview, del drops a font for good, ctrl-z brings back the last
+# one dropped, ctrl-a / ctrl-x bump the size, enter keeps the font for this
+# window and prints its name, esc puts the window back how it was
+
+statedir=${XDG_STATE_HOME:-$HOME/.local/state}/fontpick
+rejected=$statedir/rejected
+mkdir -p "$statedir"
+touch "$rejected"
+
+state=$(mktemp -d)
+trap 'rm -rf "$state"' EXIT
+echo 7 >"$state/size"
+
+families='fc-list : family | tr , "\n" | grep "Nerd Font Mono$"'
+case "${1:-}" in
+-a) families='fc-list :spacing=mono family | cut -d, -f1' ;;
+-l)
+	eval "$families" | sort -u | grep -vxFf "$rejected"
+	exit
+	;;
+--reset)
+	rm "$rejected"
+	exit
+	;;
+esac
+
+# reload calls this too, so it lives in a file rather than a variable
+cat >"$state/list" <<EOF
+$families | sort -u | grep -vxFf "$rejected"
+EOF
+
+if [[ -z "${ALACRITTY_SOCKET:-}" ]]; then
+	echo "fontpick: not running in alacritty" >&2
+	exit 1
+fi
+
+cat >"$state/sample" <<'EOF'
+
+  The quick brown fox jumps over the lazy dog
+  THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG
+  0123456789  0O o0 1lI| il1 5S 2Z 8B rn m
+
+  fn main() -> Result<(), Error> {
+      let xs = [1, 2, 3].iter().map(|x| x * 2);
+      if a != b && c >= d || e <= f { return Ok(()); }
+      // => -> <- :: == === !== /* */ #[derive] <!-- -->
+  }
+
+  {} [] () <> ~ ` ' " ^ @ # $ % & * _ + = \ / ;
+  box:  ┌─┬─┐ ╭─╮ ░▒▓█ ▁▂▃▄▅▆▇█
+EOF
+# powerline, devicons, font awesome, octicons, codicons, material
+printf '  nerd:           \U000f0219\n' >>"$state/sample"
+
+set_family='alacritty msg config "font.normal.family=\"{r}\"" "font.bold.family=\"{r}\"" "font.italic.family=\"{r}\""'
+bump() {
+	echo "s=\$(( \$(cat $state/size) + $1 )); echo \$s >$state/size; alacritty msg config font.size=\$s"
+}
+reload="reload(bash $state/list)"
+
+picked=$(
+	bash "$state/list" | fzf \
+		--prompt 'font> ' \
+		--layout reverse \
+		--header "del: drop   ctrl-z: undo   ctrl-a/x: size   enter: keep   esc: reset" \
+		--preview "echo \"{}  size \$(cat $state/size)  (\$(wc -l <$rejected) dropped)\"; cat $state/sample" \
+		--preview-window 'right,60%,border-left' \
+		--bind "focus:execute-silent($set_family)" \
+		--bind "del:execute-silent(echo {r} >>$rejected)+$reload" \
+		--bind "ctrl-z:execute-silent(sed -i '\$d' $rejected)+$reload" \
+		--bind "ctrl-a:execute-silent($(bump 1))+refresh-preview" \
+		--bind "ctrl-x:execute-silent($(bump -1))+refresh-preview"
+)
+
+if [[ -z "$picked" ]]; then
+	alacritty msg config -r
+	exit 1
+fi
+
+echo "$picked (size $(cat "$state/size"))"

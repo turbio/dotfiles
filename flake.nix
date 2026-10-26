@@ -102,12 +102,16 @@
         microvm = inputs.microvm;
       };
 
-      wrappersOverlay =
-        final: prev:
-        import ./wrappers.nix {
-          inherit lib;
-          pkgs = final;
-        }
+      # args pass through to wrappers.nix, e.g. a per-host font
+      mkWrappersOverlay =
+        args: final: prev:
+        import ./wrappers.nix (
+          {
+            inherit lib;
+            pkgs = final;
+          }
+          // args
+        )
         |> (nixpkgs.lib.mapAttrs' (
           name: config:
           # keep pkgs.zsh stock. kitty and direnv run zsh in their tests and
@@ -122,6 +126,8 @@
             |> (a: a.wrapper)
           )
         ));
+
+      wrappersOverlay = mkWrappersOverlay { };
 
       secretsModuleFor =
         hostname:
@@ -147,7 +153,7 @@
           disko.nixosModules.disko
           {
             nixpkgs.overlays = [
-              wrappersOverlay
+              (mkWrappersOverlay { machine = inventory.machines.${hostname}; })
               #inputs.nix.overlays.default
               (final: prev: {
                 flippyflops = inputs.flippyflops.packages.${inventory.machines.${hostname}.arch}.flippyflops;

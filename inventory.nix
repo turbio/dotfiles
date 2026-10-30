@@ -192,7 +192,7 @@
     misery = {
       arch = "x86_64-linux";
       secrets = [ "userpassword" ];
-      font = "Cascadia Mono";
+      font = "FiraMono Nerd Font Mono";
       gaps = 0;
       rounding = 0;
     };

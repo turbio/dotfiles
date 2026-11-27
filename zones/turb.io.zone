@@ -20,7 +20,7 @@ turb.io. 300 IN AAAA 2603:c024:c018:6b00:0:54b7:d0b:9783
 *.turb.io. 300 IN AAAA 2603:c024:c018:6b00:0:54b7:d0b:9783
 
 ; ns
-turb.io. 21600 IN SOA ns1.turb.io. hostmaster.turb.io. 2 21600 3600 259200 300
+turb.io. 21600 IN SOA ns1.turb.io. hostmaster.turb.io. 3 21600 3600 259200 300
 turb.io. 21600 IN NS ns1.turb.io.
 turb.io. 21600 IN NS ns2.turb.io.
 ns1.turb.io. 300 IN A 35.209.100.97
@@ -42,6 +42,9 @@ fm2._domainkey.turb.io. 300 IN CNAME fm2.turb.io.dkim.fmhosted.com.
 fm3._domainkey.turb.io. 300 IN CNAME fm3.turb.io.dkim.fmhosted.com.
 turb.io. 300 IN TXT "v=spf1 include:spf.messagingengine.com ?all"
 _dmarc.turb.io. 300 IN TXT "v=DMARC1; p=none;"
+
+; bluesky
+_atproto.turb.io. 300 IN TXT "did=did:plc:5ehharaxdyc6itvqkt452ove"
 
 mail.turb.io. 300 IN A  103.168.172.65
 mail.turb.io. 300 IN MX 10 in1-smtp.messagingengine.com.

@@ -119,6 +119,23 @@ in
     programs.steam.enable = true;
     programs.dconf.enable = true;
 
+    # color-scheme covers libadwaita and anything asking the portal (browsers,
+    # electron), plain gtk3 still goes by the theme's name
+    programs.dconf.profiles.user.databases = [
+      {
+        settings."org/gnome/desktop/interface" = {
+          color-scheme = "prefer-dark";
+          gtk-theme = "Adwaita-dark";
+        };
+      }
+    ];
+
+    qt = {
+      enable = true;
+      platformTheme = "gnome";
+      style = "adwaita-dark";
+    };
+
     services.pulseaudio.enable = false;
 
     hardware.graphics.enable = true;

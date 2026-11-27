@@ -5,6 +5,8 @@
   #   font: replaces terminus in the terminals, launcher, bar and notifications
   #   gaps: niri's gaps between windows
   #   rounding: niri's window corner radius
+  #   touchscreen: input device name, adds niri's touchpad mode toggle
+  #   compactBar: half height waybar
   machine ? { },
   ...
 }:
@@ -12,6 +14,7 @@ let
   font = machine.font or null;
   gaps = machine.gaps or 10;
   rounding = machine.rounding or 6;
+  compactBar = machine.compactBar or false;
   fontOr = default: if font == null then default else font;
   withFont =
     name: path: from:
@@ -252,8 +255,21 @@ in
     scrolling.multiplier = 4;
   };
   waybar = {
-    settings = import ./waybar.nix { inherit pkgs lib; };
-    "style.css".path = withFont "waybar-style.css" ./config/waybar/style.css "Terminus";
+    settings = import ./waybar.nix {
+      inherit pkgs lib;
+      compact = compactBar;
+    };
+    "style.css".path =
+      let
+        style = withFont "waybar-style.css" ./config/waybar/style.css "Terminus";
+      in
+      if compactBar then
+        pkgs.concatText "waybar-style.css" [
+          style
+          ./config/waybar/compact.css
+        ]
+      else
+        style;
   };
   niri = {
     "config.kdl".content = ''
@@ -439,6 +455,10 @@ in
                 }
               }";
           }
+
+          ${lib.optionalString (machine ? touchscreen) ''
+            Mod+P { spawn-sh "if systemctl --user is-active --quiet touchscreen-touchpad; then systemctl --user stop touchscreen-touchpad; else systemctl --user start touchscreen-touchpad; fi"; }
+          ''}
       }
 
       spawn-at-startup "${lib.getExe pkgs.waybar}"

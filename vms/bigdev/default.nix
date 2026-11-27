@@ -38,7 +38,10 @@ in
     ];
   };
   users.users.tessa = {
-    openssh.authorizedKeys.keys = [ bigdevKey ];
+    openssh.authorizedKeys.keys = [
+      bigdevKey
+      "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDfkmxpq7g3IOrhX7m7QpPpyKYGI8R2a/SjAxZAMbh9YsHnWmdbGwy3ak6Vs44Z84xMmll+tHv/tafIedO65B3SHjzaRNwhUcHB4r4ydOXn9aiOMexrNQaUB85rfQ2LEdcocyf6DpgKlJfEqKXFZdNcnZ+iWWWubMHsbVuhN+X2nhNZOCVizRIJtKMIjnA9iPbNxHTKdr6vU6CwwRqm+5NXKtsAXE6rwWpAGI9zeJGaDyt6iQuJ2IM2BMfpmfckOsuiamvBdoi25Xs6h3wyJtwtxiq50pg5QFCxnhECh03COlMid6fHkNS49C+qbwqrspiJPV71wxVZKVo7XGHpSLpd tessa"
+    ];
     isNormalUser = true;
   };
   security.sudo.wheelNeedsPassword = false;

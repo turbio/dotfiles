@@ -1,0 +1,22 @@
+/* appended to style.css for hosts with compactBar. borders add to the bar's height,
+   so the underlines are drawn inside instead */
+* {
+    font-size: 11px;
+}
+
+window#waybar {
+    border-bottom: none;
+}
+
+#workspaces button,
+#workspaces button:hover,
+#workspaces button.focused,
+#mode {
+    border-bottom: none;
+}
+
+#workspaces button:hover,
+#workspaces button.focused,
+#mode {
+    box-shadow: inset 0 -2px #ffffff;
+}

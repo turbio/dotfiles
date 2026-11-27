@@ -1,7 +1,12 @@
-{ pkgs, lib, ... }:
+{
+  pkgs,
+  lib,
+  compact ? false,
+  ...
+}:
 {
   position = "top";
-  height = 30;
+  height = if compact then 15 else 30;
   layer = "top";
   modules-center = [ ];
   modules-left = [
@@ -307,6 +312,9 @@
 
   tray = {
     spacing = 10;
+  }
+  // lib.optionalAttrs compact {
+    icon-size = 11;
   };
 
   idle_inhibitor = {

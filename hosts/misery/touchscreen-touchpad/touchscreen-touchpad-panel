@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Get the panel ready for touchpad mode and put it back afterwards. It has to stay
+# on for the touchscreen to report anything, so hide it instead: lowest backlight,
+# and off in a far corner of the layout so the cursor can't wander onto it.
+#
+#   touchscreen-touchpad-panel on <output>
+#   touchscreen-touchpad-panel off <output>
+#
+# And leave touchpad mode if every other display goes away:
+#
+#   touchscreen-touchpad-panel watch <output>
+
+action=$1
+output=$2
+was_off=$XDG_RUNTIME_DIR/touchscreen-touchpad-panel-was-off
+
+active() {
+	niri msg --json outputs | jq --arg output "$output" "$@"
+}
+
+others_on() {
+	# shellcheck disable=SC2016 # $output is jq's
+	active '[to_entries[] | select(.key != $output and .value.current_mode != null)] | length'
+}
+
+case $action in
+on)
+	# hiding the only display would leave nothing to see
+	if [ "$(others_on)" = 0 ]; then
+		echo "$output is the only display, not hiding it" >&2
+		exit 1
+	fi
+
+	# shellcheck disable=SC2016 # $output is jq's
+	if [ "$(active '.[$output].current_mode == null')" = true ]; then
+		touch "$was_off"
+	fi
+
+	brightnessctl --quiet --save set 0
+	niri msg output "$output" on
+	niri msg output "$output" position set 100000 100000
+
+	# workspaces that used to live on the panel came back with it, send them away
+	# again. last first, so the indexes of the rest stay put.
+	# shellcheck disable=SC2016 # $output is jq's
+	other=$(active -r 'first(to_entries[] | select(.key != $output and .value.current_mode != null) | .key)')
+	# shellcheck disable=SC2016 # $output is jq's
+	for index in $(niri msg --json workspaces | jq --arg output "$output" \
+		'[.[] | select(.output == $output and .active_window_id != null) | .idx] | sort | reverse | .[]'); do
+		niri msg action focus-monitor "$output"
+		niri msg action move-workspace-to-monitor --reference "$index" "$other"
+	done
+	niri msg action focus-monitor "$other"
+	;;
+off)
+	niri msg output "$output" position auto
+	brightnessctl --quiet --restore
+	if [ "$(others_on)" = 0 ]; then
+		# nothing else to look at, so on it stays however we found it
+		niri msg output "$output" on
+		rm -f "$was_off"
+	elif [ -e "$was_off" ]; then
+		niri msg output "$output" off
+		rm "$was_off"
+	fi
+	;;
+watch)
+	# niri's event stream doesn't cover outputs, so go by drm's hotplugs. the header
+	# udevadm prints on startup counts too, in case the display's already gone.
+	udevadm monitor --udev --subsystem-match=drm | while read -r _; do
+		# niri finds out about the hotplug in its own time
+		for _ in 1 2 3 4 5; do
+			if [ "$(others_on)" = 0 ]; then
+				systemctl --user --no-block stop touchscreen-touchpad
+				exit
+			fi
+			sleep 1
+		done
+	done
+	;;
+esac

@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+# Cover an output with a picture of a touchpad for as long as this runs. The
+# touchscreen only reports touches while its panel is on, so it may as well show
+# what it's being used as.
+import sys
+
+import gi
+
+gi.require_version("Gdk", "4.0")
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gtk4LayerShell", "1.0")
+from gi.repository import Gdk, Gtk, Gtk4LayerShell as LayerShell  # noqa: E402
+
+CSS = """
+window { background: black; }
+.pad {
+    margin: 24px;
+    border: 3px solid #666666;
+    border-radius: 48px;
+    background: #181818;
+}
+"""
+
+
+def activate(app, connector):
+    monitors = Gdk.Display.get_default().get_monitors()
+    for monitor in monitors:
+        if monitor.get_connector() == connector:
+            break
+    else:
+        raise SystemExit(f"no output named {connector!r}")
+
+    css = Gtk.CssProvider()
+    css.load_from_string(CSS)
+    Gtk.StyleContext.add_provider_for_display(
+        Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+    )
+
+    pad = Gtk.Box()
+    pad.add_css_class("pad")
+
+    window = Gtk.ApplicationWindow(application=app)
+    window.set_child(pad)
+    LayerShell.init_for_window(window)
+    LayerShell.set_monitor(window, monitor)
+    LayerShell.set_layer(window, LayerShell.Layer.OVERLAY)
+    LayerShell.set_exclusive_zone(window, -1)
+    for edge in (
+        LayerShell.Edge.TOP,
+        LayerShell.Edge.BOTTOM,
+        LayerShell.Edge.LEFT,
+        LayerShell.Edge.RIGHT,
+    ):
+        LayerShell.set_anchor(window, edge, True)
+    window.present()
+
+
+def main():
+    app = Gtk.Application()
+    app.connect("activate", activate, sys.argv[1])
+    sys.exit(app.run([]))
+
+
+if __name__ == "__main__":
+    main()

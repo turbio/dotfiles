@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+# Turn the touchscreen into a touchpad while this runs: grab the real device so
+# the compositor stops seeing it, and replay its touches on a virtual device
+# that libinput takes for a touchpad. Tapping, scrolling, gestures and
+# acceleration all then come from libinput and the compositor's touchpad config.
+#
+# Exiting for any reason drops the grab and the virtual device, which puts the
+# touchscreen straight back to normal.
+import argparse
+
+import evdev
+from evdev import AbsInfo, UInput
+from evdev import ecodes as e
+
+# which of these is held tells libinput how many fingers are down
+TOOLS = [
+    e.BTN_TOOL_FINGER,
+    e.BTN_TOOL_DOUBLETAP,
+    e.BTN_TOOL_TRIPLETAP,
+    e.BTN_TOOL_QUADTAP,
+    e.BTN_TOOL_QUINTTAP,
+]
+
+
+class Slot:
+    def __init__(self):
+        self.id = -1
+        self.x = 0
+        self.y = 0
+        self.dirty = False
+
+
+def find_device(name):
+    for path in evdev.list_devices():
+        device = evdev.InputDevice(path)
+        if device.name == name:
+            return device
+    raise SystemExit(f"no input device named {name!r}")
+
+
+def make_rotate(rotation, max_x, max_y):
+    return {
+        0: lambda x, y: (x, y),
+        90: lambda x, y: (max_y - y, x),
+        180: lambda x, y: (max_x - x, max_y - y),
+        270: lambda x, y: (y, max_x - x),
+    }[rotation]
+
+
+def make_touchpad(source, rotation):
+    x = source.absinfo(e.ABS_MT_POSITION_X)
+    y = source.absinfo(e.ABS_MT_POSITION_Y)
+    if rotation in (90, 270):
+        x, y = y, x
+
+    def axis(info):
+        return AbsInfo(0, info.min, info.max, 0, 0, info.resolution)
+
+    return UInput(
+        {
+            e.EV_KEY: [e.BTN_LEFT, e.BTN_RIGHT, e.BTN_TOUCH, *TOOLS],
+            e.EV_ABS: [
+                (e.ABS_X, axis(x)),
+                (e.ABS_Y, axis(y)),
+                (e.ABS_MT_SLOT, axis(source.absinfo(e.ABS_MT_SLOT))),
+                (e.ABS_MT_POSITION_X, axis(x)),
+                (e.ABS_MT_POSITION_Y, axis(y)),
+                (e.ABS_MT_TRACKING_ID, AbsInfo(0, 0, 65535, 0, 0, 0)),
+            ],
+        },
+        name="Touchscreen Touchpad",
+        input_props=[e.INPUT_PROP_POINTER],
+    )
+
+
+def flush(pad, slots, rotate):
+    for number, slot in enumerate(slots):
+        if not slot.dirty:
+            continue
+        slot.dirty = False
+        pad.write(e.EV_ABS, e.ABS_MT_SLOT, number)
+        pad.write(e.EV_ABS, e.ABS_MT_TRACKING_ID, slot.id)
+        if slot.id != -1:
+            x, y = rotate(slot.x, slot.y)
+            pad.write(e.EV_ABS, e.ABS_MT_POSITION_X, x)
+            pad.write(e.EV_ABS, e.ABS_MT_POSITION_Y, y)
+
+    down = [slot for slot in slots if slot.id != -1]
+    pad.write(e.EV_KEY, e.BTN_TOUCH, 1 if down else 0)
+    for fingers, tool in enumerate(TOOLS, start=1):
+        held = len(down) == fingers or (tool == TOOLS[-1] and len(down) > fingers)
+        pad.write(e.EV_KEY, tool, 1 if held else 0)
+    if down:
+        x, y = rotate(down[0].x, down[0].y)
+        pad.write(e.EV_ABS, e.ABS_X, x)
+        pad.write(e.EV_ABS, e.ABS_Y, y)
+    pad.syn()
+
+
+def run(source, pad, rotate):
+    info = source.absinfo(e.ABS_MT_SLOT)
+    slots = [Slot() for _ in range(info.max + 1)]
+    current = info.value
+    dropped = False
+
+    for event in source.read_loop():
+        if event.type == e.EV_SYN:
+            if event.code == e.SYN_DROPPED:
+                dropped = True
+            elif dropped:
+                # we've lost track of the fingers, so lift them all rather than
+                # risk one stuck down. they come back on their next touch.
+                dropped = False
+                for slot in slots:
+                    slot.dirty = slot.id != -1
+                    slot.id = -1
+                flush(pad, slots, rotate)
+            elif event.code == e.SYN_REPORT:
+                flush(pad, slots, rotate)
+        elif dropped or event.type != e.EV_ABS:
+            continue
+        elif event.code == e.ABS_MT_SLOT:
+            current = event.value
+        elif event.code == e.ABS_MT_TRACKING_ID:
+            slots[current].id = event.value
+            slots[current].dirty = True
+        elif event.code == e.ABS_MT_POSITION_X:
+            slots[current].x = event.value
+            slots[current].dirty = slots[current].id != -1
+        elif event.code == e.ABS_MT_POSITION_Y:
+            slots[current].y = event.value
+            slots[current].dirty = slots[current].id != -1
+
+
+def main():
+    parser = argparse.ArgumentParser(description="use a touchscreen as a touchpad")
+    parser.add_argument("--device", required=True, help="touchscreen's input device name")
+    parser.add_argument(
+        "--rotate",
+        type=int,
+        choices=[0, 90, 180, 270],
+        default=0,
+        help="clockwise rotation from panel to touchpad coordinates",
+    )
+    args = parser.parse_args()
+
+    source = find_device(args.device)
+    rotate = make_rotate(
+        args.rotate,
+        source.absinfo(e.ABS_MT_POSITION_X).max,
+        source.absinfo(e.ABS_MT_POSITION_Y).max,
+    )
+    with make_touchpad(source, args.rotate) as pad:
+        source.grab()
+        run(source, pad, rotate)
+
+
+if __name__ == "__main__":
+    main()

@@ -459,6 +459,7 @@
           machine = "joast";
           ports = [ 443 ];
         }
+        { vm = "bigbuild"; }
       ];
       vcpu = 64;
       # balloons, so a ceiling not a reservation
@@ -475,7 +476,14 @@
     bigbuild = {
       host = "joast";
       expose = [
-        { port = 22; }
+        {
+          port = 22;
+          to = [
+            { network = "lan"; }
+            { network = "tailscale"; }
+            { vm = "bigdev"; }
+          ];
+        }
         { port = 8081; } # HTTP behind nibble.turb.io on joast
       ];
       egress = true;

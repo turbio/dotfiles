@@ -30,6 +30,10 @@
   users.users.turbio = {
     isNormalUser = true;
     extraGroups = [ "wheel" ];
+    # bigdev's own ~/.ssh/id_ed25519, lives on its root disk
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIfA+07mVgm3MASqLTuZJDH7IJzn2cp7upRAcyrP+8hr turbio@bigdev"
+    ];
   };
   security.sudo.wheelNeedsPassword = false;
 }

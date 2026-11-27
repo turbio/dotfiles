@@ -404,7 +404,6 @@ in
     input_drop = {
       chain = "input";
       action = "drop";
-      log = true;
     };
     fwd_fasttrack = {
       chain = "forward";

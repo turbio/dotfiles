@@ -25,8 +25,6 @@ in
       RFC2136_TSIG_FILE='${config.age.secrets."rfc2136-acme".path}'
     '';
 
-    dnsPropagationCheck = true;
-
     dnsResolver = "8.8.8.8";
   };
 

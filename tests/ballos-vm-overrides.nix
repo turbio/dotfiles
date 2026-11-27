@@ -31,6 +31,7 @@ let
     "masonclayton.com"
     "nice.meme"
     "molters.xyz"
+    "most.moe"
   ];
 
   selfSignedCert =

@@ -31,6 +31,15 @@ in
     # dns is afraid rn
     #(import ./acme-wildcard.nix { domain = "nice.meme"; })
     (import ./acme-wildcard.nix { domain = "molters.xyz"; })
+    (import ./acme-wildcard.nix {
+      domain = "most.moe";
+      # cert wildcards only cover one label
+      extraNames = [
+        "*.the.most.moe"
+        "*.is.the.most.moe"
+        "*.are.the.most.moe"
+      ];
+    })
   ];
 
   nix.settings.secret-key-files = [ config.age.secrets."nixcache-key".path ];
@@ -366,6 +375,26 @@ in
         try_files $uri =404;
       '';
     };
+  };
+
+  # dug outta the wayback machine. the real site was always at dogs.are.the,
+  # root and everything else just points there
+  services.nginx.virtualHosts."most.moe" = {
+    serverAliases = [ "*.most.moe" ];
+    forceSSL = true;
+    useACMEHost = "most.moe";
+    locations."/".return = "302 https://dogs.are.the.most.moe$request_uri";
+  };
+  services.nginx.virtualHosts."dogs.are.the.most.moe" = {
+    forceSSL = true;
+    useACMEHost = "most.moe";
+    root = ./most.moe;
+  };
+  # was the root page (and every wildcard) in nov 2015
+  services.nginx.virtualHosts."flowey.is.the.most.moe" = {
+    forceSSL = true;
+    useACMEHost = "most.moe";
+    root = ./flowey.is.the.most.moe;
   };
 
   services.nginx.virtualHosts."molters.xyz" = {

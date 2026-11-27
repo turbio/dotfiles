@@ -20,6 +20,10 @@ let
     "masonclayton.com"
     "nice.meme"
     "molters.xyz"
+    "most.moe"
+    "the.most.moe"
+    "is.the.most.moe"
+    "are.the.most.moe"
   ];
 in
 {

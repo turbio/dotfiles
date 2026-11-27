@@ -1,0 +1,77 @@
+body, html, .center-inner, .center-outer { height: 70%; }
+
+@font-face {
+	font-family: "8bitoperator";
+	src: url( "8bitoperator.ttf" );
+}
+
+#contactinfo {
+  color: #3d3d3d;
+  position: absolute;
+  font-size: 12px;
+  bottom: 1%;
+  right: 3%;
+  text-decoration: none;
+}
+
+a:hover, a:visited, a:link, a:active
+{
+    text-decoration: none;
+}
+
+a:link {
+  color: #3d3d3d;
+  text-decoration: none;
+}
+
+a:visited {
+  color: #3d3d3d;
+  text-decoration: none;
+}
+
+body {
+  color: white;
+  background-color: black;
+  margin: 0;
+  font-family: "8bitoperator";
+  font-size: 24px;
+}
+
+.center-outer {
+	display: table;
+	margin: auto;
+	padding: 0;
+}
+
+.center-inner {
+	display: table-cell;
+	vertical-align: middle;
+	padding: 0;
+}
+
+.center-inner > p {
+	vertical-align: top;
+	margin-top: 0;
+	padding-top: 0;
+}
+
+#flowey {
+	margin-top: 5%;
+}
+
+#flowey_portrait {
+	float: left;
+	width: 92px;
+	height: 96px;
+	margin-left: 5%;
+	margin-right: 5%;
+}
+
+#dialog {
+	margin-top: 5%;
+	height: 160px;
+	border: 6px solid white;
+        width: 600px;
+}
+
+

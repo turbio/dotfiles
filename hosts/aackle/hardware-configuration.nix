@@ -58,6 +58,4 @@
     "log_buf_len=1M"
   ];
 
-  boot.initrd.verbose = true;
-  boot.initrd.systemd.enable = true;
 }

@@ -78,8 +78,6 @@ in
       "smartpqi"
     ];
 
-    boot.initrd.systemd.enable = true;
-
     boot.initrd.systemd.initrdBin = [
       pkgs.iproute2
       pkgs.unixtools.ping

@@ -652,8 +652,8 @@ in
 
     enable = true;
 
+    workerProcesses = 32;
     appendConfig = ''
-      worker_processes 32;
       worker_rlimit_nofile 2048;
     '';
 

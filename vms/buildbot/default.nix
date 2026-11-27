@@ -1,4 +1,5 @@
 {
+  config,
   pkgs,
   lib,
   repos,
@@ -83,6 +84,23 @@
     enable = true;
     workerPasswordFile = pkgs.writeText "buildbot-worker-password" "password";
   };
+
+  # upstream passes "--prefix PATH : ..." as one arg and new makeWrapper
+  # stopped word splitting it
+  # https://github.com/nix-community/buildbot-nix/blob/72e12f1a1381321e07279b18f3d401c29871b50e/packages/buildbot-effects.nix#L14
+  services.buildbot-nix.packages.buildbot-effects =
+    (config.services.buildbot-nix.packages.python.pkgs.callPackage
+      "${repos.buildbot-nix}/packages/buildbot-effects.nix"
+      { }
+    ).overridePythonAttrs
+      (_: {
+        makeWrapperArgs = [
+          "--prefix"
+          "PATH"
+          ":"
+          (lib.makeBinPath [ pkgs.bubblewrap ])
+        ];
+      });
 
   systemd.services.buildbot-master.serviceConfig.ExecStartPre = [
     "${pkgs.coreutils}/bin/rm -f /var/lib/buildbot/gitea-project-cache.json"

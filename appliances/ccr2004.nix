@@ -344,6 +344,7 @@ in
     wan1 = {
       interface = "ether1";
       add_default_route = "no";
+      use_peer_dns = false;
       comment = "WAN1";
       script = wanScript "1";
     };
@@ -357,13 +358,21 @@ in
     wan3 = {
       interface = "sfp-sfpplus1";
       add_default_route = "no";
+      use_peer_dns = false;
       comment = "WAN3";
       script = wanScript "3";
     };
   };
 
+  # att's resolvers are not it, pin our own and ignore what dhcp hands us
   resource.routeros_ip_dns.dns = {
     allow_remote_requests = true;
+    servers = [
+      "8.8.8.8"
+      "1.1.1.1"
+      "2001:4860:4860::8888"
+      "2606:4700:4700::1111"
+    ];
     mdns_repeat_ifaces = [ "bridge1" ];
   };
 
@@ -649,6 +658,7 @@ in
     pool_prefix_length = 64;
     add_default_route = true;
     default_route_tables = [ "main" ];
+    use_peer_dns = false;
     comment = "prefix from wan";
   };
 

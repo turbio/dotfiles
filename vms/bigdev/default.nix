@@ -60,8 +60,11 @@ in
   ];
   nix.settings.trusted-users = [ "turbio" ];
 
+  # same cache both ways, the lan name is the fast one. the public name is
+  # here too so flakes that ask for it (ours does) get it as any user
   nix.settings.substituters = [
     "https://nixcache.int.turb.io"
+    "https://nixcache.turb.io"
     "https://nix-community.cachix.org"
     "https://cache.nixos.org/"
   ];

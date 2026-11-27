@@ -337,6 +337,7 @@
                 arduino
                 binwalk
                 btop
+                bubblewrap
                 clang
                 cloc
                 coreutils-full
@@ -359,6 +360,7 @@
                 iperf
                 iptables
                 jq
+                killall
                 lsof
                 ncdu
                 nethogs

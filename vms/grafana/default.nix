@@ -14,6 +14,7 @@
       prometheus
       loki
       grafana-lokiexplore-app
+      grafana-clickhouse-datasource
     ];
 
     settings.server = {
@@ -38,6 +39,18 @@
         url = "http://${inventory.vms.prometheus.addr.ip4}:9090";
         isDefault = true;
       }
+      {
+        name = "Akvorado";
+        type = "grafana-clickhouse-datasource";
+        uid = "akvorado";
+        jsonData = {
+          host = inventory.vms.akvorado.addr.ip4;
+          port = 9000;
+          protocol = "native";
+          username = "grafana";
+          defaultDatabase = "default";
+        };
+      }
     ];
 
     provision.dashboards.settings.providers = [
@@ -47,6 +60,10 @@
           {
             name = "node-exporter-full.json";
             path = ./node_exporter_full.json;
+          }
+          {
+            name = "akvorado-flows.json";
+            path = pkgs.writeText "akvorado-flows.json" (builtins.toJSON (import ./akvorado.nix));
           }
           {
             name = "nginx-logs.json";

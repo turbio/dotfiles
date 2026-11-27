@@ -517,6 +517,10 @@
           proto = "udp";
         }
         { port = 8080; }
+        {
+          port = 9000;
+          to = [ { vm = "grafana"; } ];
+        }
       ];
       # 192.168.1.0/24: snmp metadata polls of the wan-side crs305 exporter
       # (rfc1918, so plain egress doesn't cover it)
@@ -572,6 +576,7 @@
       allow = [
         { vm = "loki"; }
         { vm = "prometheus"; }
+        { vm = "akvorado"; }
         {
           machine = "joast";
           ports = [ 9090 ];

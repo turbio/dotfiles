@@ -105,6 +105,43 @@ let
     </clickhouse>
   '';
 
+  # clickhouse native port is published for grafana. the passwordless default
+  # user that akvorado itself uses gets pinned to the podman net + loopback so
+  # only the read-only grafana user is reachable from outside
+  podmanSubnet = "10.89.0.0/24";
+  clickhousePort = 9000;
+
+  usersXml = pkgs.writeText "akvorado-clickhouse-users.xml" ''
+    <clickhouse>
+     <profiles>
+      <grafana>
+       <readonly>2</readonly>
+       <max_execution_time>60</max_execution_time>
+      </grafana>
+     </profiles>
+     <users>
+      <default>
+       <networks replace="replace">
+        <ip>::1</ip>
+        <ip>127.0.0.1</ip>
+        <ip>${podmanSubnet}</ip>
+       </networks>
+      </default>
+      <grafana>
+       <no_password/>
+       <networks>
+        <ip>${inv.vms.grafana.addr.ip4}</ip>
+        <ip>${inv.vms.grafana.addr.ip6}</ip>
+       </networks>
+       <profile>grafana</profile>
+       <grants>
+        <query>GRANT SELECT, dictGet ON default.*</query>
+       </grants>
+      </grafana>
+     </users>
+    </clickhouse>
+  '';
+
   flowPorts = [
     2055
     4739
@@ -212,20 +249,22 @@ let
   orchestratorUp = waitFor "akvorado-orchestrator" (httpOk 8080 "/api/v0/healthcheck");
 
   # belt and braces for the same podman bug: by the time this runs the
-  # module's own pre-start has removed the previous inlet container, so any
-  # netavark rule still forwarding a flow port is stale and would shadow the
-  # rules about to be added for the new container.
-  purgeStaleFlowForwards = pkgs.writeShellScript "purge-stale-flow-forwards" ''
-    ${pkgs.iptables}/bin/iptables-save -t nat \
-      | ${pkgs.gnugrep}/bin/grep -E '^-A NETAVARK-.* --dport (${
-        lib.concatMapStringsSep "|" toString flowPorts
-      }) ' \
-      | ${pkgs.gnused}/bin/sed 's/^-A/-D/' \
-      | while read -r rule; do
-          echo "removing stale forward: $rule"
-          eval "${pkgs.iptables}/bin/iptables -t nat $rule"
-        done
-  '';
+  # module's own pre-start has removed the previous container, so any
+  # netavark rule still forwarding one of its ports is stale and would shadow
+  # the rules about to be added for the new container.
+  purgeStaleForwards =
+    name: ports:
+    pkgs.writeShellScript "purge-stale-${name}-forwards" ''
+      ${pkgs.iptables}/bin/iptables-save -t nat \
+        | ${pkgs.gnugrep}/bin/grep -E '^-A NETAVARK-.* --dport (${
+          lib.concatMapStringsSep "|" toString ports
+        }) ' \
+        | ${pkgs.gnused}/bin/sed 's/^-A/-D/' \
+        | while read -r rule; do
+            echo "removing stale forward: $rule"
+            eval "${pkgs.iptables}/bin/iptables -t nat $rule"
+          done
+    '';
 
   containerNames = [
     "kafka"
@@ -288,7 +327,9 @@ in
         "${clickhouseData}:/var/lib/clickhouse"
         "${observabilityXml}:/etc/clickhouse-server/config.d/observability.xml:ro"
         "${serverXml}:/etc/clickhouse-server/config.d/akvorado.xml:ro"
+        "${usersXml}:/etc/clickhouse-server/users.d/akvorado.xml:ro"
       ];
+      ports = [ "${toString clickhousePort}:${toString clickhousePort}" ];
       environment = {
         CLICKHOUSE_INIT_TIMEOUT = "60";
         CLICKHOUSE_SKIP_USER_SETUP = "1";
@@ -376,7 +417,7 @@ in
         serviceConfig.RemainAfterExit = true;
         script = ''
           ${pkgs.podman}/bin/podman network exists ${net} \
-            || ${pkgs.podman}/bin/podman network create ${net}
+            || ${pkgs.podman}/bin/podman network create --subnet ${podmanSubnet} ${net}
         '';
       };
 
@@ -427,6 +468,9 @@ in
       ];
     }))
     {
+      podman-clickhouse.serviceConfig.ExecStartPre = lib.mkAfter [
+        (purgeStaleForwards "clickhouse" [ clickhousePort ])
+      ];
       podman-akvorado-orchestrator.serviceConfig.ExecStartPre = lib.mkAfter [
         kafkaUp
         clickhouseUp
@@ -436,7 +480,7 @@ in
       podman-akvorado-inlet.serviceConfig = {
         ExecStartPre = lib.mkAfter [
           orchestratorUp
-          purgeStaleFlowForwards
+          (purgeStaleForwards "flow" flowPorts)
         ];
         # exporters send a steady udp stream, so conntrack entries pinned to a
         # previous container's address outlive its removal; drop them once the

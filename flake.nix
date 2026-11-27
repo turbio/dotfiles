@@ -239,36 +239,6 @@
 
       # nix run 'github:nix-community/disko/latest#disko-install' -- --write-efi-boot-entries --flake '.#<host>' --disk main /dev/<disk>
       packages.x86_64-linux = {
-        devvm = vmshell.lib.mkVMPackage {
-          vm = {
-            hostPlatform = "x86_64-linux";
-            user = "turbio";
-            modules = [
-              {
-                _module.args = {
-                  hostname = "devvm";
-                  repos = inputs;
-                };
-              }
-              {
-                # fresh home every boot: an empty ~/.zshrc keeps
-                # zsh-newuser-install from eating the first keystroke
-                systemd.tmpfiles.rules = [ "f /home/turbio/.zshrc 0644 turbio users -" ];
-              }
-              ./configuration.nix
-              nix-index-database.nixosModules.default
-              ./desktop.nix
-              ./home.nix
-              ./vim.nix
-              nixvim.nixosModules.nixvim
-              {
-                nixpkgs.overlays = [
-                  wrappersOverlay
-                ];
-              }
-            ];
-          };
-        };
       }
       // (wrappersOverlay nixpkgs.legacyPackages.x86_64-linux nixpkgs.legacyPackages.x86_64-linux)
       // appliances.packages

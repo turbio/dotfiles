@@ -435,9 +435,21 @@
     };
     bigdev = {
       host = "joast";
-      expose = [
-        { port = 22; } # edges dnat public :2200 here
-      ];
+      # the ccr sends wan :22/:80/:443 straight in
+      expose =
+        map
+          (port: {
+            inherit port;
+            to = [
+              { cidr = "0.0.0.0/0"; }
+              { cidr = "::/0"; }
+            ];
+          })
+          [
+            22
+            80
+            443
+          ];
       egress = true;
       allow = [
         # instantfill-vm on the tailnet

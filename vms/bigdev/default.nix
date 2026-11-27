@@ -45,4 +45,32 @@ in
     isNormalUser = true;
   };
   security.sudo.wheelNeedsPassword = false;
+
+  # dev.turb.io, the ccr hands wan :80/:443 to us. the nix side only does tls
+  # and the include dirs, server blocks and locations get edited in the vm:
+  #   /etc/nginx/conf.d/*.conf      http level, new server blocks
+  #   /etc/nginx/default.d/*.conf   inside the dev.turb.io server
+  #   /srv/www                      the docroot
+  # then `sudo nginx -t -c /etc/nginx/nginx.conf && sudo systemctl reload nginx`
+  security.acme.acceptTerms = true;
+  security.acme.defaults.email = "acme@turb.io";
+  services.nginx = {
+    enable = true;
+    # runs off /etc/nginx/nginx.conf instead of the store path so -t works
+    enableReload = true;
+    appendHttpConfig = "include /etc/nginx/conf.d/*.conf;";
+    virtualHosts."dev.turb.io" = {
+      default = true;
+      enableACME = true;
+      forceSSL = true;
+      root = "/srv/www";
+      extraConfig = "include /etc/nginx/default.d/*.conf;";
+    };
+  };
+  systemd.tmpfiles.rules = [
+    "d /etc/nginx/conf.d 2775 root wheel -"
+    "d /etc/nginx/default.d 2775 root wheel -"
+    "d /srv/www 2775 root wheel -"
+    "C /srv/www/index.html 0664 root wheel - ${pkgs.writeText "index.html" "hi from bigdev\n"}"
+  ];
 }

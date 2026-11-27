@@ -88,6 +88,7 @@ let
     "fwd_established"
     "fwd_invalid"
     "fwd_lan_out"
+    "fwd_in_bigdev"
     "fwd_drop"
   ];
   mangleOrder = [
@@ -117,6 +118,9 @@ let
     "probe_dst_wan3_cf"
     "probe_out_wan3_goog"
     "probe_dst_wan3_goog"
+    "in_bigdev_wan1"
+    "in_bigdev_wan2"
+    "in_bigdev_wan3"
   ];
   filter6Order = [
     "input_established"
@@ -134,8 +138,12 @@ let
     "fwd_hoplimit1"
     "fwd_icmpv6"
     "fwd_lan"
+    "fwd_in_bigdev"
     "fwd_drop"
   ];
+
+  # ssh and the dev box web server, everything the ccr hands bigdev from wan
+  bigdevPorts = "22,80,443";
 
   moveSeq = res: names: map (r: ref "${res}.${r}.id") names;
 
@@ -412,6 +420,14 @@ in
       in_interface_list = ref "routeros_interface_list.lan.name";
       comment = "lan out";
     };
+    fwd_in_bigdev = {
+      chain = "forward";
+      action = "accept";
+      protocol = "tcp";
+      dst_address = inventory.vms.bigdev.addr.ip4;
+      dst_port = bigdevPorts;
+      comment = "wan in -> bigdev";
+    };
     fwd_drop = {
       chain = "forward";
       action = "drop";
@@ -490,6 +506,18 @@ in
           comment = "route ${probeTarget pname} via ${wname}";
         };
       }) w.probes
+    ) wans
+    // lib.mapAttrs' (
+      wname: w:
+      lib.nameValuePair "in_bigdev_${wname}" {
+        chain = "dstnat";
+        action = "dst-nat";
+        protocol = "tcp";
+        dst_port = bigdevPorts;
+        in_interface_list = ref "routeros_interface_list.${wname}.name";
+        to_addresses = inventory.vms.bigdev.addr.ip4;
+        comment = "wan in -> bigdev";
+      }
     ) wans;
 
   resource.routeros_ip_route = {
@@ -718,10 +746,38 @@ in
       in_interface_list = ref "routeros_interface_list.lan.name";
       comment = "local network";
     };
+    fwd_in_bigdev = {
+      chain = "forward";
+      action = "accept";
+      protocol = "tcp";
+      dst_address = "${inventory.vms.bigdev.addr.ip6}/128";
+      dst_port = bigdevPorts;
+      comment = "wan in -> bigdev";
+    };
     fwd_drop = {
       chain = "forward";
       action = "drop";
     };
+  };
+
+  # wan v6 lands on our own lan address (dev.turb.io aaaa) and gets natted
+  # into the vm ula, the prefix is dynamic so we match on local not an addr
+  resource.routeros_ipv6_firewall_nat.in_bigdev = {
+    chain = "dstnat";
+    action = "dst-nat";
+    protocol = "tcp";
+    dst_port = bigdevPorts;
+    in_interface_list = ref "routeros_interface_list.wan3.name";
+    dst_address_type = "local";
+    to_address = inventory.vms.bigdev.addr.ip6;
+    comment = "wan in -> bigdev";
+  };
+
+  # joast's link local, eui-64 of its lan mac
+  resource.routeros_ipv6_route.vm_ula = {
+    comment = "VM_ULA";
+    dst_address = inventory.net.vm.ula;
+    gateway = "fe80::ba83:3ff:fe8a:10ac%bridge1";
   };
 
   resource.routeros_ipv6_neighbor_discovery.default = {

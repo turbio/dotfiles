@@ -57,7 +57,7 @@ let
     else if s.kind == "machine" then
       [ "${inv.machines.${s.name}.lan.ip4}/32" ]
     else if s.kind == "cidr" then
-      [ s.range ]
+      lib.optional (!lib.hasInfix ":" s.range) s.range
     else
       throw "vmhost: unknown selector kind '${s.kind}'";
 
@@ -72,6 +72,8 @@ let
       ]
     else if s.kind == "vm" then
       [ "${inv.vms.${s.name}.addr.ip6}/128" ]
+    else if s.kind == "cidr" then
+      lib.optional (lib.hasInfix ":" s.range) s.range
     else
       [ ];
 

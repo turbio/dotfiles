@@ -93,6 +93,7 @@
         "forgejo-admin-password"
         "nix-builders-ssh-key"
         "nixcache-key"
+        "rfc2136-dyndns"
       ];
 
       lan.ip4 = "192.168.88.227";
@@ -157,6 +158,7 @@
         "userpassword"
         "rfc2136-acme"
         "rfc2136-xfer"
+        "rfc2136-dyndns"
       ];
 
       public.ip4 = "35.209.100.97";
@@ -171,6 +173,7 @@
         "userpassword"
         "rfc2136-acme"
         "rfc2136-xfer"
+        "rfc2136-dyndns"
       ];
       public.ip4 = "146.235.204.90";
       public.ip6 = "2603:c024:c018:6b00:0:8870:dbc4:5495";

@@ -469,8 +469,6 @@
       zfs = {
         # dev box, losing the last few seconds on a host crash is fine
         sync = "disabled";
-        # the guest has 200G to cache with, don't keep a second copy in arc
-        primarycache = "metadata";
       };
     };
     bigbuild = {
@@ -498,7 +496,6 @@
       rootDisk = 10 * 1024 * 1024;
       zfs = {
         sync = "disabled";
-        primarycache = "metadata";
       };
     };
     akvorado = {

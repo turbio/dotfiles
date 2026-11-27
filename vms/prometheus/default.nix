@@ -154,6 +154,10 @@ in
             targets = [ "j2.int.turb.io:9100" ];
             labels.host = "j2";
           }
+          {
+            targets = [ "laji.int.turb.io:9100" ];
+            labels.host = "laji";
+          }
         ];
       }
       {

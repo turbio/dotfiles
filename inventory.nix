@@ -112,6 +112,12 @@
       hypervisor = true;
     };
 
+    laji = {
+      arch = "x86_64-linux";
+      secrets = [ "userpassword" ];
+      tailscale.ip4 = "100.100.206.103";
+    };
+
     j2 = {
       arch = "x86_64-linux";
       lan.ip4 = "192.168.88.82";

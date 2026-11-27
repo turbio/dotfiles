@@ -630,7 +630,7 @@ in
   resource.routeros_ip_traffic_flow.settings = {
     active_flow_timeout = "10s";
     inactive_flow_timeout = "10s";
-    cache_entries = "32k";
+    cache_entries = "128k";
   };
 
   resource.routeros_ip_traffic_flow_target.akvorado = {

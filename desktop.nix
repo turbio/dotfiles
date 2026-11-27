@@ -69,8 +69,6 @@ in
 
     services.usbmuxd.enable = true;
 
-    powerManagement.powertop.enable = true;
-
     services.automatic-timezoned.enable = true;
 
     services.speechd.enable = false;

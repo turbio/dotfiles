@@ -10,7 +10,9 @@ let
   fontpick = pkgs.callPackage ../../packages/fontpick.nix { };
 in
 {
-  powerManagement.powertop.enable = true;
+  services.udev.extraRules = ''
+    ACTION=="bind", SUBSYSTEM=="usb", ATTR{idVendor}=="258a", ATTR{idProduct}=="000c", TEST=="power/control", ATTR{power/control}="on", ATTR{power/wakeup}="disabled"
+  '';
 
   imports = [
     repos.nixos-hardware.nixosModules.gpd-pocket-4
@@ -172,8 +174,6 @@ in
     pkgs.swaylock
     pkgs.brightnessctl
     pkgs.modem-manager-gui
-    # busybox ships a stub powertop applet that would otherwise shadow this
-    (lib.hiPrio pkgs.powertop)
     lock
     fontpick
   ];

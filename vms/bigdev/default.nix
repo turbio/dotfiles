@@ -5,6 +5,22 @@ in
 {
   microvm.balloon = true;
 
+  # inodeFileHandles = "never" costs virtiofsd an fd per inode the guest has
+  # cached and w/ 200G the guest p much never forgets em. microvm's 1M ran
+  # out and the store went ENFILE. later flag wins over microvm's
+  microvm.virtiofsd.extraArgs = [ "--rlimit-nofile 8388608" ];
+
+  # damon pages out file cache nobody's touched in 10min whenever free drops
+  # under 40% (default wmarks), free page reporting hands it back to joast.
+  # no swap in here so anon is pointless to try
+  # https://docs.kernel.org/admin-guide/mm/damon/reclaim.html
+  boot.kernelParams = [
+    "damon_reclaim.skip_anon=Y"
+    # us
+    "damon_reclaim.min_age=600000000"
+    "damon_reclaim.enabled=Y"
+  ];
+
   # root is persistent so the overlay can just sit on it
   microvm.writableStoreOverlay = "/nix/.rw-store";
 

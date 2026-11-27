@@ -49,8 +49,6 @@ let
     ];
   };
 
-  rsc = d: pkgs.writeText "${d}.rsc" (import ./render-rsc.nix { inherit lib; } (device d));
-
   routeros = pkgs.terraform-providers.terraform-routeros_routeros.overrideAttrs (old: {
     postPatch = (old.postPatch or "") + ''
       for f in routeros/resource_ip_route.go routeros/resource_ipv6_route.go; do
@@ -87,15 +85,7 @@ let
 
   packages = {
     appliance-config = config;
-  }
-  // (
-    names
-    |> map (d: {
-      name = "appliance-${d}-rsc";
-      value = rsc d;
-    })
-    |> builtins.listToAttrs
-  );
+  };
 in
 {
   inherit
@@ -103,7 +93,6 @@ in
     config
     tofu
     validate
-    rsc
     app
     packages
     ;

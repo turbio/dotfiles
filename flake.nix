@@ -239,6 +239,56 @@
 
       # nix run 'github:nix-community/disko/latest#disko-install' -- --write-efi-boot-entries --flake '.#<host>' --disk main /dev/<disk>
       packages.x86_64-linux = {
+        # plain upstream minimal installer iso, same as the one off the
+        # download page. nix build .#installer-iso, writes to result/iso/
+        installer-iso =
+          (nixpkgs.lib.nixosSystem {
+            system = "x86_64-linux";
+            modules = [
+              "${nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-minimal.nix"
+              (
+                { lib, pkgs, ... }:
+                {
+                  nix.settings.experimental-features = [
+                    "nix-command"
+                    "flakes"
+                    "pipe-operators"
+                  ];
+
+                  # ssh in as nixos:nixos. the profile leaves the account
+                  # passwordless and sshd won't take an empty password
+                  users.users.nixos.initialHashedPassword = lib.mkForce null;
+                  users.users.nixos.initialPassword = "nixos";
+                  services.openssh.settings.PasswordAuthentication = true;
+
+                  # dump the addr + how to get in on the console once dhcp lands,
+                  # headless boxes otherwise give you nothing to ssh to
+                  systemd.services.ssh-banner = {
+                    wantedBy = [ "multi-user.target" ];
+                    after = [ "network-online.target" ];
+                    wants = [ "network-online.target" ];
+                    path = with pkgs; [
+                      iproute2
+                      gnugrep
+                    ];
+                    serviceConfig = {
+                      Type = "oneshot";
+                      RemainAfterExit = true;
+                    };
+                    script = ''
+                      ip=$(ip -4 -o addr show scope global | grep -oE 'inet [0-9.]+' | cut -d' ' -f2 | head -1)
+                      {
+                        echo
+                        echo "  ip: ''${ip:-<no ipv4 yet>}"
+                        echo "  ssh nixos@''${ip:-<ip>}  (password: nixos)"
+                        echo
+                      } > /dev/tty1
+                    '';
+                  };
+                }
+              )
+            ];
+          }).config.system.build.isoImage;
       }
       // (wrappersOverlay nixpkgs.legacyPackages.x86_64-linux nixpkgs.legacyPackages.x86_64-linux)
       // appliances.packages

@@ -10,6 +10,11 @@ let
   internalIp = assignments.vpn.internal;
   pandoIp = assignments.vpn.hosts.pando.ip;
   gitDir = config.zfs.pools.tank.datasets."enc/git".mountpoint;
+  edges = [
+    "aackle"
+    "backle"
+    "cackle"
+  ];
 
 in
 {
@@ -109,6 +114,7 @@ in
 
   vmhost.enable = true;
   intDns.enable = true;
+  intDns.localNames = [ "forge.turb.io" ];
 
   services.nginx.virtualHosts."dots.turb.io" = {
     forceSSL = true;
@@ -157,6 +163,19 @@ in
     forceSSL = true;
     useACMEHost = "turb.io";
     http2 = true;
+
+    # tailnet + lan only. the edges still dnat :443 here but they masquerade
+    # out tailscale0 so public reqs show up as the edges ts addrs. no ts v6
+    # allow, the edges v6 addrs aren't in inventory to deny
+    extraConfig = ''
+      ${lib.concatMapStrings (e: "deny ${inventory.machines.${e}.tailscale.ip4};\n") edges}
+      allow ${inventory.net.tailscale};
+      allow ${inventory.net.lan.cidr4};
+      allow ${inventory.net.vm.cidr4};
+      allow ${inventory.net.vm.ula};
+      allow 127.0.0.1;
+      deny all;
+    '';
 
     locations."/" = {
       proxyPass = "http://${inventory.vms.forgejo.addr.ip4}:3300";
@@ -210,8 +229,8 @@ in
     # ssh push for the cgit-served repos: same keys as turbio, jailed to
     # git plumbing by git-shell. home is the dataset root, so the remote is
     #   git@joast.int.turb.io:repositories/<repo>.git
-    # (git@git.turb.io won't work: that name resolves to the edges, whose
-    # :22 dnats to the forgejo vm). cgit picks pushes up on the next page
+    # (git@git.turb.io won't work: that name resolves to the edges, which
+    # don't pass :22 anywhere). cgit picks pushes up on the next page
     # load — it scans per request through the read-only mount.
     shell = "${pkgs.git}/bin/git-shell";
     openssh.authorizedKeys.keys = config.users.users.turbio.openssh.authorizedKeys.keys;

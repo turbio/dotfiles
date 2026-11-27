@@ -310,6 +310,8 @@ in
       in
       {
         fwd_int = fwd "int.turb.io";
+        # lan answer for names joast serves itself (intDns.localNames)
+        fwd_forge = fwd "forge.turb.io";
         fwd_rev_vm = fwd "42.10.in-addr.arpa";
         fwd_rev_lan = fwd "88.168.192.in-addr.arpa";
         fwd_rev_mgmt = fwd "89.168.192.in-addr.arpa";

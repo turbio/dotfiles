@@ -16,7 +16,9 @@
         ROOT_URL = "https://forge.turb.io/";
         HTTP_ADDR = "0.0.0.0";
         HTTP_PORT = 3300;
-        SSH_PORT = 22;
+        # tailnet/lan only, clone urls point straight at the vm
+        SSH_DOMAIN = "forgejo.int.turb.io";
+        SSH_PORT = 2222;
         SSH_LISTEN_PORT = 2222;
         START_SSH_SERVER = true;
         SSH_USER = "git";

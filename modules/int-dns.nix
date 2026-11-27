@@ -51,10 +51,20 @@ let
   }) inv.vms;
 
   ulaRev = "d.6.b.f.e.7.d.0.3.5.d.f.ip6.arpa";
+
+  localZones = map (n: "${q "${n}."} static") cfg.localNames;
+  hasTs = me ? tailscale && me.tailscale ? ip4;
 in
 {
   options.intDns = {
     enable = lib.mkEnableOption "internal dns resolver";
+
+    # public names that land on our own nginx instead of going out thru the
+    # edges. static so a AAAA doesn't fall thru to the public wildcard
+    localNames = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -82,13 +92,25 @@ in
           "${q "88.168.192.in-addr.arpa."} static"
           "${q "89.168.192.in-addr.arpa."} static"
           "${q "${ulaRev}."} static"
-        ];
+        ]
+        ++ localZones;
         local-data =
           map (r: q "${r.name}. A ${r.ip}") (machineRecords ++ vmRecords)
-          ++ map (r: q "${r.name}. AAAA ${r.ip6}") vmRecords;
+          ++ map (r: q "${r.name}. AAAA ${r.ip6}") vmRecords
+          ++ map (n: q "${n}. A ${me.lan.ip4}") cfg.localNames;
         local-data-ptr =
           map (r: q "${r.ip} ${r.name}") (machineRecords ++ vmRecords)
           ++ map (r: q "${r.ip6} ${r.name}") vmRecords;
+        access-control-view = lib.optional (hasTs && cfg.localNames != [ ]) "${inv.net.tailscale} tailnet";
+      };
+
+      # tailnet peers off the lan can't route to our lan addr, hand em the
+      # tailscale one
+      settings.view = lib.optional (hasTs && cfg.localNames != [ ]) {
+        name = "tailnet";
+        view-first = true;
+        local-zone = localZones;
+        local-data = map (n: q "${n}. A ${me.tailscale.ip4}") cfg.localNames;
       };
     };
 

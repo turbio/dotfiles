@@ -391,7 +391,7 @@
       persistVar = true;
       expose = [
         { port = 3300; } # http, behind the forge.turb.io vhost on ballos
-        { port = 2222; } # built-in ssh; edges dnat public :22 here
+        { port = 2222; } # built-in ssh, clone urls point here (tailnet/lan only)
       ];
       # webhook deliveries (ci.turb.io resolves to the public edges), repo
       # mirrors, avatars — the host instance always had open egress
@@ -406,7 +406,7 @@
         { port = 80; } # module-managed nginx; ballos's ci.turb.io proxies here
         { port = 9989; } # worker protocol (ballos-metal worker dials in)
       ];
-      # reaches forgejo at its public name (via the edges) for oauth/api,
+      # reaches forgejo at forge.turb.io (int dns -> joast nginx) for oauth/api,
       # and fetches sources/substitutes for in-vm builds
       egress = true;
       # nixcache.int.turb.io — the local binary cache at ballos's lan

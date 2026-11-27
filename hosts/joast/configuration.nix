@@ -288,6 +288,24 @@ in
     locations."/".proxyPass = "http://127.0.0.1:8080";
   };
 
+  services.nginx.virtualHosts."fins.turb.io" = {
+    forceSSL = true;
+    useACMEHost = "turb.io";
+    http2 = true;
+    locations."/".proxyPass = "http://127.0.0.1:7145";
+  };
+
+  # nginx has PrivateTmp so a socket in /tmp is invisible to it. listener
+  # (run as turbio) binds /run/disturbioed/sock and has to leave it
+  # group writable, umask 007 or chmod 660
+  systemd.tmpfiles.rules = [ "d /run/disturbioed 0750 turbio nginx -" ];
+  services.nginx.virtualHosts."dis.turb.io" = {
+    forceSSL = true;
+    useACMEHost = "turb.io";
+    http2 = true;
+    locations."/".proxyPass = "http://unix:/run/disturbioed/sock";
+  };
+
   services.nginx.virtualHosts."nibble.turb.io" = {
     forceSSL = true;
     useACMEHost = "turb.io";

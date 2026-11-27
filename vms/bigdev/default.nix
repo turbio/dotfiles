@@ -1,4 +1,10 @@
-{ lib, pkgs, ... }:
+{
+  lib,
+  pkgs,
+  repos,
+  vm,
+  ...
+}:
 let
   bigdevKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKgLEls1igehuR4NNp4Yoh8k2kO+bO9rCoZDkLuE8qiB turbio@bigdev";
 in
@@ -25,6 +31,26 @@ in
   microvm.writableStoreOverlay = "/nix/.rw-store";
 
   services.fstrim.enable = true;
+
+  # login is by hand like the hosts, state lives on the persistent root
+  services.tailscale.enable = true;
+  # tailnet clients come in thru joast's subnet route with their 100.x/fd7a
+  # src. tailscale wants to drop those off non-tailscale0 ifaces and send the
+  # replies out its own tunnel, where they die. keep replies from the lan
+  # addrs on the main table and let the nixos firewall do the filtering
+  services.tailscale.extraSetFlags = [ "--netfilter-mode=off" ];
+  systemd.network.networks."10-lan".routingPolicyRules =
+    map
+      (from: {
+        From = from;
+        Table = "main";
+        # ahead of tailscale's 5270
+        Priority = 5200;
+      })
+      [
+        vm.addr.ip4
+        vm.addr.ip6
+      ];
 
   nix.enable = lib.mkForce true;
   nix.settings.experimental-features = [

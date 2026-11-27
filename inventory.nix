@@ -537,7 +537,6 @@
       host = "joast";
       persistVar = true;
       expose = [ { port = 80; } ];
-      egress = true;
       vcpu = 8;
       mem = 6144;
     };

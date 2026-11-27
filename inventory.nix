@@ -94,6 +94,7 @@
         "nix-builders-ssh-key"
         "nixcache-key"
         "rfc2136-dyndns"
+        "gcp-backups-hmac"
       ];
 
       lan.ip4 = "192.168.88.227";

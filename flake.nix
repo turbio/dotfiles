@@ -424,6 +424,11 @@
               pkgs = nixpkgs.legacyPackages.x86_64-linux;
               joast = self.nixosConfigurations.joast;
             };
+            joast-vms = import ./tests/joast-boot.nix {
+              pkgs = nixpkgs.legacyPackages.x86_64-linux;
+              joast = self.nixosConfigurations.joast;
+              withVms = true;
+            };
           };
           aarch64-linux = toplevels (hostsBy "aarch64-linux");
         };

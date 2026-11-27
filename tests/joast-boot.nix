@@ -1,10 +1,45 @@
-{ pkgs, joast }:
+{
+  pkgs,
+  joast,
+  # boot the microvms too and check every unit inside em
+  withVms ? false,
+}:
 let
   lib = pkgs.lib;
+
+  name = if withVms then "joast-vms" else "joast-boot";
 
   passphrase = "correct horse battery staple";
 
   real = joast.config.system.build;
+
+  sshKeys = import (pkgs.path + "/nixos/tests/ssh-keys.nix") pkgs;
+
+  # the real secrets are encrypted to joast's host key, so every one gets a
+  # throwaway value encrypted to the snakeoil key instead. syncthing actually
+  # parses its cert so that one's gotta be a real cert
+  secretName = s: lib.removeSuffix ".age" (baseNameOf s.file);
+  testSecrets =
+    pkgs.runCommand "joast-test-secrets"
+      {
+        nativeBuildInputs = [
+          pkgs.age
+          pkgs.openssl
+        ];
+      }
+      ''
+        mkdir -p $out plain
+        openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-384 -nodes \
+          -days 3650 -subj /CN=syncthing \
+          -keyout plain/syncthing-key -out plain/syncthing-cert
+        for s in ${lib.concatStringsSep " " (lib.unique (map secretName (lib.attrValues joast.config.age.secrets)))}; do
+          [ -e plain/$s ] || echo "test-$s" > plain/$s
+          age -r '${sshKeys.snakeOilEd25519PublicKey}' -o $out/$s.age plain/$s
+        done
+      '';
+
+  vms = joast.config.microvm.vms;
+  vmAddrs = lib.mapAttrs (n: _: joast._module.specialArgs.inventory.vms.${n}.addr.ip4) vms;
 
   target = joast.extendModules {
     modules = [
@@ -18,9 +53,6 @@ let
             "console=tty0"
             "console=ttyS0"
           ];
-
-          # guests can't do much nested in here and they're most of the closure
-          microvm.vms = lib.mkForce { };
 
           # the test driver's root shell, stage 2 only. not using nixpkgs'
           # test-instrumentation.nix cause it messes with the initrd
@@ -52,6 +84,36 @@ let
           systemd.services."serial-getty@hvc0".enable = false;
         }
       )
+      (
+        if withVms then
+          {
+            age.identityPaths = lib.mkForce [ "${sshKeys.snakeOilEd25519PrivateKey}" ];
+            age.secrets = lib.mapAttrs (_: s: {
+              file = lib.mkForce "${testSecrets}/${secretName s}.age";
+            }) joast.config.age.secrets;
+
+            # bigdev and bigbuild want 200G and 64 cores each lol. mem is a
+            # ceiling anyway, nothing's doing real work in here
+            microvm.vms = lib.mapAttrs (_: vm: {
+              config =
+                let
+                  mvm = vm.config.config.microvm;
+                in
+                {
+                  microvm.mem = lib.mkForce (lib.min mvm.mem 4096);
+                  microvm.vcpu = lib.mkForce (lib.min mvm.vcpu 4);
+                  # 10T sparse images still cost a real mkfs
+                  microvm.volumes = lib.mkForce (map (v: v // { size = lib.min v.size 4096; }) mvm.volumes);
+                  users.users.root.openssh.authorizedKeys.keys = [ sshKeys.snakeOilEd25519PublicKey ];
+                };
+            }) vms;
+          }
+        else
+          {
+            # guests are most of the closure, joast-vms does em
+            microvm.vms = lib.mkForce { };
+          }
+      )
     ];
   };
 
@@ -70,8 +132,8 @@ let
   images = {
     ${ssd} = "16G";
   }
-  // lib.genAttrs hdds (_: "8G")
-  // lib.genAttrs nvmes (_: "16G");
+  // lib.genAttrs hdds (_: if withVms then "16G" else "8G")
+  // lib.genAttrs nvmes (_: if withVms then "64G" else "16G");
 
   drive = name: "-drive id=${name},if=none,format=qcow2,cache=unsafe,file=$JOAST_DISKS/${name}.qcow2";
 
@@ -91,6 +153,13 @@ let
   ata = name: "/dev/disk/by-id/ata-QEMU_HARDDISK_${name}";
   nvme = name: "/dev/disk/by-id/nvme-QEMU_NVMe_Ctrl_${name}";
 
+  # MiB. guests are capped at 4G each above and only touch a lil of it
+  memory = if withVms then 48 * 1024 else 16 * 1024;
+  cores = if withVms then 16 else 8;
+  # special_small_blocks=64K puts p much the whole store on the special
+  # vdev, and w/ the guests that's ~20G
+  special = if withVms then "56G" else "12G";
+
   qemu = pkgs.qemu_test;
   ovmf = pkgs.OVMFFull;
 
@@ -101,8 +170,8 @@ let
     "-machine q35,smm=on"
     "-global driver=cfi.pflash01,property=secure,value=on"
     "-cpu max"
-    "-smp 8"
-    "-m 16G"
+    "-smp ${toString cores}"
+    "-m ${toString memory}M"
     "-drive if=pflash,format=raw,unit=0,readonly=on,file=${ovmf.firmware}"
     "-drive if=pflash,format=raw,unit=1,file=$JOAST_DISKS/efi-vars.fd"
     diskArgs
@@ -114,10 +183,10 @@ let
 in
 assert lib.assertMsg (
   test.kernel == real.kernel && test.initialRamdisk == real.initialRamdisk
-) "joast-boot: the test system's kernel/initrd aren't the ones joast boots";
+) "${name}: the test system's kernel/initrd aren't the ones joast boots";
 pkgs.testers.runNixOSTest {
-  name = "joast-boot";
-  globalTimeout = 30 * 60;
+  inherit name;
+  globalTimeout = (if withVms then 90 else 30) * 60;
 
   nodes.installer =
     { lib, pkgs, ... }:
@@ -146,12 +215,36 @@ pkgs.testers.runNixOSTest {
     import shutil
     import subprocess
     import threading
+    import fnmatch
     import re
+    import shlex
     import socket
     import time
 
     passphrase = "${passphrase}"
     toplevel = "${toplevel}"
+
+    # stuff that needs the real box. globs
+    expected_failures = {
+        # no ups on the usb bus
+        "upsdrv.service",
+        # pokes intel uncore msrs, qemu doesn't have em
+        "uncore-cap.service",
+        # no internet in here. whether these have failed yet or are still
+        # retrying when we look is a coin flip
+        "dyndns.service",
+        "acme-order-renew-*.service",
+    }
+
+    with_vms = ${if withVms then "True" else "False"}
+    vms = json.loads('${builtins.toJSON vmAddrs}')
+    # same deal per guest
+    expected_vm_failures = {
+        "bigdev": {"acme-order-renew-*.service"},
+        # TODO(turbio): pulls its container images from docker.io at start,
+        # could preload em w/ dockerTools.pullImage and actually test this
+        "akvorado": {"podman-*.service"},
+    }
 
     disks = os.path.join(os.environ.get("TMPDIR", "/tmp"), "joast-disks")
     os.makedirs(disks, exist_ok=True)
@@ -174,7 +267,7 @@ pkgs.testers.runNixOSTest {
             "sgdisk -n2:0:0 -t2:8300 -c2:disk-main-root ${ata ssd}",
             ${lib.concatMapStringsSep "\n        " (n: ''
               "sgdisk --zap-all ${nvme n}",
-                      "sgdisk -n1:0:+12G -n2:0:0 ${nvme n}",'') nvmes}
+                      "sgdisk -n1:0:+${special} -n2:0:0 ${nvme n}",'') nvmes}
             "udevadm settle",
             "mkfs.vfat /dev/disk/by-partlabel/disk-main-ESP",
             "mkfs.ext4 -q /dev/disk/by-partlabel/disk-main-root",
@@ -274,8 +367,10 @@ pkgs.testers.runNixOSTest {
             joast.log(f"console <- {text!r}")
             self.sock.sendall(text.encode())
 
+    # ovmf likes to reset once on the first boot off the installer's vars and
+    # the driver's default -no-reboot turns that into qemu just exiting 0
     def start():
-        joast.start()
+        joast.start(allow_reboot=True)
         return Console()
 
     def answer_prompts(console, keys):
@@ -335,25 +430,66 @@ pkgs.testers.runNixOSTest {
             "umount /run/rootonly",
         )
 
-        # just for the log. plenty fails in here w/ no network or secrets
-        print(joast.succeed("systemctl list-units --failed --no-legend --plain | cat"))
+        broken = check_units("joast", joast.execute, expected_failures)
+        assert not broken, f"units failed or stuck restarting: {sorted(broken)}"
 
-    with subtest("boot"):
-        console = start()
-        answer_prompts(console, [passphrase])
-        console.expect(r'Finished Import ZFS pool "tank"')
-        check_stage2(console)
-        joast.shutdown()
+    # multi-user.target is reached way before stuff like acme or anything
+    # in a restart loop has made up its mind, so wait for the job queue to
+    # drain first. degraded exits nonzero so it's all execute
+    def check_units(who, run, expected):
+        _, state = run("timeout 600 systemctl is-system-running --wait", timeout=660)
+        joast.log(f"{who} state: {state.strip()}")
 
-    with subtest("wrong key drops to the initrd emergency shell and recovers"):
-        console = start()
-        answer_prompts(console, ["definitely not it"] * 3)
-        console.expect(r'Failed to start Import ZFS pool "tank"')
-        console.expect(r"Control-D to continue\):")
-        console.send("\n")
-        console.expect(r"# $")
-        console.send(f"echo '{passphrase}' | zfs load-key tank/enc; exit\n")
-        check_stage2(console)
-        joast.shutdown()
+        # Restart=always stuff (nginx!) never hits the start limit in here, it
+        # just sits in auto-restart forever, so that counts as broken too
+        def units(state):
+            _, out = run(f"systemctl list-units --all --no-legend --plain --state={state} | awk '{{print $1}}'")
+            return {u for u in out.split() if not any(fnmatch.fnmatch(u, p) for p in expected)}
+
+        broken = units("failed") | units("auto-restart") | units("activating")
+        for unit in sorted(broken):
+            joast.log(f"{who}: " + run(f"systemctl status --no-pager -n 30 {unit}")[1])
+        return broken
+
+    def check_vms():
+        joast.succeed("install -m600 ${sshKeys.snakeOilEd25519PrivateKey} /root/test-key")
+        ssh = "ssh -i /root/test-key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o BatchMode=yes"
+
+        broken = {}
+        for vm, ip in vms.items():
+            joast.wait_until_succeeds(f"{ssh} root@{ip} true", timeout=600)
+            def run(cmd, timeout=900, ip=ip):
+                return joast.execute(f"{ssh} root@{ip} {shlex.quote(cmd)}", timeout=timeout)
+            vm_broken = check_units(vm, run, expected_vm_failures.get(vm, set()))
+            if vm_broken:
+                broken[vm] = sorted(vm_broken)
+        assert not broken, f"guest units failed or stuck restarting: {broken}"
+
+    if with_vms:
+        with subtest("boot w/ all the microvms"):
+            console = start()
+            answer_prompts(console, [passphrase])
+            console.expect(r'Finished Import ZFS pool "tank"')
+            check_stage2(console)
+            check_vms()
+            joast.shutdown()
+    else:
+        with subtest("boot"):
+            console = start()
+            answer_prompts(console, [passphrase])
+            console.expect(r'Finished Import ZFS pool "tank"')
+            check_stage2(console)
+            joast.shutdown()
+
+        with subtest("wrong key drops to the initrd emergency shell and recovers"):
+            console = start()
+            answer_prompts(console, ["definitely not it"] * 3)
+            console.expect(r'Failed to start Import ZFS pool "tank"')
+            console.expect(r"Control-D to continue\):")
+            console.send("\n")
+            console.expect(r"# $")
+            console.send(f"echo '{passphrase}' | zfs load-key tank/enc; exit\n")
+            check_stage2(console)
+            joast.shutdown()
   '';
 }

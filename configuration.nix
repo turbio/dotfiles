@@ -12,6 +12,8 @@ let
   minimal = inventory.machines.${hostname}.minimal or false;
 in
 {
+  imports = [ ./modules/ssh-keys-only.nix ];
+
   documentation.man.generateCaches = false; # building the cache takes forver and I don't use it
 
   services.fwupd.enable = true;
@@ -125,10 +127,7 @@ in
 
   programs.mosh.enable = true;
 
-  services.openssh = {
-    enable = true;
-    settings.PasswordAuthentication = false;
-  };
+  services.openssh.enable = true;
 
   services.chrony.enable = true;
 

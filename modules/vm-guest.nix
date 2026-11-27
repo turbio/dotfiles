@@ -6,6 +6,8 @@
   ...
 }:
 {
+  imports = [ ./ssh-keys-only.nix ];
+
   microvm = {
     hypervisor = "qemu";
     vcpu = lib.mkDefault (vm.vcpu or 1);

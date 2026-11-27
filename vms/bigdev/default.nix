@@ -7,6 +7,19 @@
 }:
 let
   bigdevKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKgLEls1igehuR4NNp4Yoh8k2kO+bO9rCoZDkLuE8qiB turbio@bigdev";
+  # same one configuration.nix hands every host
+  meKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIONmQgB3t8sb7r+LJ/HeaAY9Nz2aPS1XszXTub8A1y4n turbio";
+  # ForceCommand swallows the command for scp/`ssh host cmd` too, so hand
+  # those through and only attach when someone's actually at a terminal
+  tmuxLogin = pkgs.writeShellScript "tmux-login" ''
+    if [ -n "''${SSH_ORIGINAL_COMMAND:-}" ]; then
+      exec "$SHELL" -lc "$SSH_ORIGINAL_COMMAND"
+    elif [ -t 0 ]; then
+      exec ${pkgs.tmux}/bin/tmux new-session -A -s main
+    else
+      exec "$SHELL" -l
+    fi
+  '';
 in
 {
   microvm.balloon = true;
@@ -58,7 +71,10 @@ in
     "flakes"
     "pipe-operators"
   ];
-  nix.settings.trusted-users = [ "turbio" ];
+  nix.settings.trusted-users = [
+    "turbio"
+    "datstrudel"
+  ];
 
   # same cache both ways, the lan name is the fast one. the public name is
   # here too so flakes that ask for it (ours does) get it as any user
@@ -75,21 +91,49 @@ in
 
   environment.systemPackages = [ pkgs.git ];
 
+  # guests don't get the host overlays, grab zsh-wrapped from our own flake
+  nixpkgs.overlays = [ repos.self.overlays.default ];
+  programs.zsh = {
+    enable = true;
+    package = pkgs.zsh-wrapped;
+    # same deal as configuration.nix, the wrapper owns compinit and the prompt
+    enableGlobalCompInit = false;
+    promptInit = "";
+  };
+
   users.users.turbio = {
     isNormalUser = true;
+    shell = pkgs.zsh-wrapped;
     extraGroups = [ "wheel" ];
     openssh.authorizedKeys.keys = [
       bigdevKey
+      meKey
     ];
   };
-  users.users.tessa = {
+  users.users.mason = {
+    isNormalUser = true;
+    shell = pkgs.zsh-wrapped;
+    extraGroups = [ "wheel" ];
+    openssh.authorizedKeys.keys = [
+      bigdevKey
+      meKey
+    ];
+  };
+  users.users.datstrudel = {
     openssh.authorizedKeys.keys = [
       bigdevKey
       "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDfkmxpq7g3IOrhX7m7QpPpyKYGI8R2a/SjAxZAMbh9YsHnWmdbGwy3ak6Vs44Z84xMmll+tHv/tafIedO65B3SHjzaRNwhUcHB4r4ydOXn9aiOMexrNQaUB85rfQ2LEdcocyf6DpgKlJfEqKXFZdNcnZ+iWWWubMHsbVuhN+X2nhNZOCVizRIJtKMIjnA9iPbNxHTKdr6vU6CwwRqm+5NXKtsAXE6rwWpAGI9zeJGaDyt6iQuJ2IM2BMfpmfckOsuiamvBdoi25Xs6h3wyJtwtxiq50pg5QFCxnhECh03COlMid6fHkNS49C+qbwqrspiJPV71wxVZKVo7XGHpSLpd tessa"
     ];
     isNormalUser = true;
+    shell = pkgs.zsh-wrapped;
+    extraGroups = [ "wheel" ];
   };
   security.sudo.wheelNeedsPassword = false;
+
+  services.openssh.extraConfig = ''
+    Match User datstrudel
+      ForceCommand ${tmuxLogin}
+  '';
 
   # dev.turb.io, the ccr hands wan :80/:443 to us. the nix side only does tls
   # and the include dirs, server blocks and locations get edited in the vm:

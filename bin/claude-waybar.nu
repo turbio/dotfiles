@@ -44,7 +44,7 @@ def main [] {
     if $usage == null {
       $fails = $fails + 1
       let backoff = backoff_interval $fails
-      log $"no usage (auth/fetch failed), backoff ($backoff | into string)"
+      log $"no usage, auth/fetch failed, backoff ($backoff | into string)"
       print '{"text": ""}'
       sleep $backoff
       continue

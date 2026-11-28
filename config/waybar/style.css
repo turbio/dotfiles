@@ -78,6 +78,8 @@ window#waybar.chromium {
 #bluetooth,
 #pulseaudio,
 #custom-claude,
+#custom-openai,
+#custom-gemini,
 #custom-media,
 #custom-yubi,
 #custom-lock,
@@ -190,6 +192,16 @@ label:focus {
 
 #custom-claude.critical {
     /*background-color: #a33a1d;*/
+}
+
+#custom-openai {
+    background-color: #10a37f;
+    color: #ffffff;
+}
+
+#custom-gemini {
+    background-image: linear-gradient(to right, #4796e3, #9177c7);
+    color: #ffffff;
 }
 
 #temperature {

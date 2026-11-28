@@ -4,6 +4,21 @@
   compact ? false,
   ...
 }:
+let
+  llm-waybar = pkgs.writers.writeNuBin "llm-waybar" {
+    makeWrapperArgs = [
+      "--prefix"
+      "PATH"
+      ":"
+      "${lib.makeBinPath [
+        pkgs.curl
+        pkgs.gnugrep
+        # secret-tool
+        pkgs.libsecret
+      ]}"
+    ];
+  } (builtins.readFile ./bin/llm-waybar.nu);
+in
 {
   position = "top";
   height = if compact then 15 else 30;
@@ -16,6 +31,8 @@
   modules-right = [
     "custom/media"
     "custom/claude"
+    "custom/openai"
+    "custom/gemini"
     "idle_inhibitor"
     "custom/kbd-toggle"
     "custom/yubi"
@@ -85,6 +102,18 @@
         (builtins.readFile ./bin/claude-waybar.nu)
     );
     format = "✻ {}";
+    return-type = "json";
+  };
+
+  "custom/openai" = {
+    exec = "${lib.getExe llm-waybar} openai";
+    format = "֎ {}";
+    return-type = "json";
+  };
+
+  "custom/gemini" = {
+    exec = "${lib.getExe llm-waybar} gemini";
+    format = "✦ {}";
     return-type = "json";
   };
 

@@ -41,6 +41,8 @@ in
 
   hardware.bluetooth.enable = true;
 
+  services.syncthing.enable = true;
+
   networking.networkmanager.enable = true;
 
   isDesktop = true;

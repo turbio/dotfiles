@@ -25,32 +25,7 @@ in
 
   hardware.bluetooth.enable = true;
 
-  services.syncthing = {
-    enable = true;
-    configDir = "/home/turbio/.config/syncthing";
-    settings.folders = {
-      "code" = {
-        enable = true;
-        path = "~/src";
-      };
-      "notes" = {
-        enable = true;
-        path = "~/notes";
-      };
-      "clips" = {
-        enable = true;
-        path = "~/Pictures/clip";
-      };
-      "webcamlog" = {
-        enable = true;
-        path = "~/Pictures/webcamlog";
-      };
-      "photos" = {
-        enable = true;
-        path = "~/Pictures/photos";
-      };
-    };
-  };
+  services.syncthing.enable = true;
 
   networking.networkmanager.enable = true;
 

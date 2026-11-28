@@ -101,29 +101,7 @@
       };
     };
 
-  services.syncthing = {
-    enable = true;
-    user = "turbio";
-    group = "users";
-    configDir = "/home/turbio/.config/syncthing";
-    dataDir = "/home/turbio";
-    settings.folders."code" = {
-      enable = true;
-      path = "~/src";
-    };
-    settings.folders."clips" = {
-      enable = true;
-      path = "~/Pictures/clip";
-    };
-    settings.folders."webcamlog" = {
-      enable = true;
-      path = "~/Pictures/webcamlog";
-    };
-    settings.folders."notes" = {
-      enable = true;
-      path = "~/notes";
-    };
-  };
+  services.syncthing.enable = true;
 
   services.cachefilesd = {
     enable = true;

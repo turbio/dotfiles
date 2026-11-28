@@ -47,6 +47,32 @@ in
   "syncthing-cert.age".publicKeys = all;
   "syncthing-key.age".publicKeys = all;
   "syncthing-gui-password.age".publicKeys = all;
+
+  # per-host syncthing keys (`nix run .#syncthing-gen-key -- <host>`)
+  "syncthing-curly-cert.age".publicKeys = [
+    me
+    curly
+  ];
+  "syncthing-curly-key.age".publicKeys = [
+    me
+    curly
+  ];
+  "syncthing-itoh-cert.age".publicKeys = [
+    me
+    itoh
+  ];
+  "syncthing-itoh-key.age".publicKeys = [
+    me
+    itoh
+  ];
+  "syncthing-misery-cert.age".publicKeys = [
+    me
+    misery
+  ];
+  "syncthing-misery-key.age".publicKeys = [
+    me
+    misery
+  ];
   "nixcache-key.age".publicKeys = all;
 
   "radicle-key.age".publicKeys = all;

@@ -229,7 +229,80 @@
 
       nixosModules.wg-vpn = import ./modules/wg-vpn.nix;
 
-      apps.x86_64-linux.appliance = appliances.app;
+      apps.x86_64-linux = {
+        appliance = appliances.app;
+        syncthing-gen-key =
+          let
+            pkgs = nixpkgs.legacyPackages.x86_64-linux;
+            script = pkgs.writeShellApplication {
+              name = "syncthing-gen-key";
+              runtimeInputs = [
+                pkgs.age
+                pkgs.syncthing
+              ];
+              text = ''
+                set -euo pipefail
+                host="''${1:-}"
+                if [ -z "$host" ]; then
+                  echo "usage: nix run .#syncthing-gen-key -- <hostname>" >&2
+                  exit 1
+                fi
+                if [ ! -f secrets/secrets.nix ]; then
+                  echo "run from the repository root (secrets/secrets.nix not found)" >&2
+                  exit 1
+                fi
+
+                cert_secret="syncthing-''${host}-cert.age"
+                key_secret="syncthing-''${host}-key.age"
+
+                if [ -e "secrets/$cert_secret" ] || [ -e "secrets/$key_secret" ]; then
+                  echo "refusing to overwrite existing secrets/''${cert_secret} or secrets/''${key_secret}" >&2
+                  exit 1
+                fi
+
+                read_keys() {
+                  nix eval --impure --raw --expr \
+                    "builtins.concatStringsSep \"\n\" (import ./secrets/secrets.nix).\"$1\".publicKeys"
+                }
+
+                mapfile -t cert_keys < <(read_keys "$cert_secret")
+                mapfile -t key_keys < <(read_keys "$key_secret")
+
+                tmp=$(mktemp -d)
+                chmod 700 "$tmp"
+                trap 'rm -rf "$tmp"' EXIT
+
+                syncthing generate --home "$tmp" --no-port-probing >/dev/null
+                device_id=$(syncthing device-id --home "$tmp")
+
+                encrypt() {
+                  local out="$1" src="$2"
+                  shift 2
+                  local args=()
+                  for k in "$@"; do
+                    args+=(-r "$k")
+                  done
+                  age "''${args[@]}" -o "$out" "$src"
+                }
+
+                encrypt "secrets/$cert_secret" "$tmp/cert.pem" "''${cert_keys[@]}"
+                encrypt "secrets/$key_secret" "$tmp/key.pem" "''${key_keys[@]}"
+
+                echo "wrote secrets/$cert_secret and secrets/$key_secret"
+                echo ""
+                echo "add to peers in services/syncthing.nix:"
+                echo "  ''${host} = {"
+                echo "    id = \"''${device_id}\";"
+                echo "    folders = allFolders;"
+                echo "  };"
+              '';
+            };
+          in
+          {
+            type = "app";
+            program = "${script}/bin/syncthing-gen-key";
+          };
+      };
 
       netbootableConfigurations = mapEachHost <| mksystem [ ./modules/netbootable_scratch.nix ];
 

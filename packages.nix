@@ -7,7 +7,7 @@ rec {
     chromium
     aseprite
     cubicsdr
-    darktable
+    (callPackage ./packages/darktable-nightly.nix { })
 
     #saleae-logic-2
     qemu

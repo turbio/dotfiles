@@ -2,7 +2,13 @@
 # Back up a zfs dataset to a GCS bucket via raw sends, over the S3-compatible
 # XML API so each chunk uploads over many concurrent connections.
 #
-#   zfs-gcs-backup <dataset> <hmac-creds-file> <bucket[/prefix]>
+#   zfs-gcs-backup --dataset <dataset> --creds <hmac-creds-file> \
+#     --bucket <bucket[/prefix]> [--dry-run]
+#
+# --dry-run prints how much the next run would upload and stops there. no
+# marker, no upload. the size comes off a throwaway snapshot that's gone
+# again on exit, and the bucket only gets listed when there's a failed
+# upload to pick up
 #
 # The GCS native API uploads a single object over one TCP connection, which
 # on a lossy/upstream-limited path pins throughput per-flow. The S3 XML API
@@ -65,14 +71,33 @@
 set -euo pipefail
 export LC_ALL=C
 
-if [[ $# -ne 3 ]]; then
-	echo "usage: $(basename "$0") <dataset> <hmac-creds-file> <bucket[/prefix]>" >&2
+usage() {
+	echo "usage: $(basename "$0") --dataset <dataset> --creds <hmac-creds-file> --bucket <bucket[/prefix]> [--dry-run]" >&2
 	exit 1
-fi
+}
 
-DATASET="$1"
-CREDS="$2"
-BUCKET="$3"
+DATASET=
+CREDS=
+BUCKET=
+DRY_RUN=
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+		--dry-run) DRY_RUN=1 ;;
+		--dataset=*) DATASET="${1#*=}" ;;
+		--creds=*) CREDS="${1#*=}" ;;
+		--bucket=*) BUCKET="${1#*=}" ;;
+		--dataset | --creds | --bucket)
+			# "--flag value" goes back around as "--flag=value"
+			[[ $# -ge 2 ]] || usage
+			set -- "$1=$2" "${@:3}"
+			continue
+			;;
+		*) usage ;;
+	esac
+	shift
+done
+[[ -n "$DATASET" && -n "$CREDS" && -n "$BUCKET" ]] || usage
+
 MARKER_PREFIX="gcs-backup-"
 PENDING_PREFIX="gcs-pending-"
 CHUNK_SIZE="${CHUNK_SIZE:-$((4 * 1024 ** 3))}"
@@ -109,11 +134,22 @@ snaps() {
 pending="$(snaps "$PENDING_PREFIX" | tail -n1)"
 prev="$(snaps "$MARKER_PREFIX" | tail -n1)"
 
+resuming="$pending"
 if [[ -n "$pending" ]]; then
 	echo "resuming failed upload of ${pending}"
+	snap="${DATASET}@${pending}"
 else
 	pending="${PENDING_PREFIX}$(date -u +%Y_%m_%d-%H:%M:%SZ)"
-	zfs snapshot "${DATASET}@${pending}"
+	snap="${DATASET}@${pending}"
+	if [[ -n "$DRY_RUN" ]]; then
+		# send -n only measures a real snapshot. can't be a pending one tho,
+		# the next run would take that for a failed upload
+		snap="${DATASET}@gcs-dryrun-${pending#"$PENDING_PREFIX"}"
+		zfs snapshot "$snap"
+		trap 'zfs destroy "$snap"' EXIT
+	else
+		zfs snapshot "$snap"
+	fi
 fi
 
 marker="${MARKER_PREFIX}${pending#"$PENDING_PREFIX"}"
@@ -124,11 +160,11 @@ fi
 
 if [[ -n "$prev" ]]; then
 	dest=":s3:${BUCKET}/${DATASET}/from-${prev}"
-	sendargs=(-w -i "@${prev}" "${DATASET}@${pending}")
+	sendargs=(-w -i "@${prev}" "$snap")
 	echo "incremental ${prev} -> ${marker}"
 else
 	dest=":s3:${BUCKET}/${DATASET}/full"
-	sendargs=(-w "${DATASET}@${pending}")
+	sendargs=(-w "$snap")
 	echo "full send of ${marker}"
 fi
 
@@ -139,7 +175,18 @@ total_chunks=$(( (est + CHUNK_SIZE - 1) / CHUNK_SIZE )) # ceil; the send is an e
 # complete chunks from a previous attempt, skippable; a chunk listed at any
 # size but CHUNK_SIZE is the (re-uploaded) final chunk. if this listing fails
 # we just re-upload everything
-existing="$(rclone lsf --format sp "${dest}/" 2>/dev/null || true)"
+existing=""
+if [[ -z "$DRY_RUN" || -n "$resuming" ]]; then
+	existing="$(rclone lsf --format sp "${dest}/" 2>/dev/null || true)"
+fi
+
+if [[ -n "$DRY_RUN" ]]; then
+	landed="$(grep -c "^${CHUNK_SIZE};chunk-" <<<"$existing" || true)"
+	left=$((est - landed * CHUNK_SIZE))
+	echo "would upload ~$(numfmt --to=iec-i --suffix=B "$((left > 0 ? left : 0))") to ${dest}"
+	echo "${total_chunks} chunks, ${landed} already there"
+	exit 0
+fi
 
 echo "uploading ~$((est / 2 ** 20))MiB to ${dest}"
 

@@ -55,7 +55,7 @@
     ++ lib.mapAttrsToList (guestPath: m: {
       proto = "virtiofs";
       tag = "mnt${lib.replaceStrings [ "/" ] [ "-" ] guestPath}";
-      source = inventory.storage.datasetPath m.dataset;
+      source = inventory.storage.datasetPath m.dataset + lib.optionalString (m ? subdir) "/${m.subdir}";
       mountPoint = guestPath;
     }) (vm.mounts or { })
     ++ lib.optional ((vm.secrets or [ ]) != [ ]) {

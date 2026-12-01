@@ -18,20 +18,20 @@ let
   isStateful = v: (v.persistVar or false) || v ? rootDisk;
   statefulVms = lib.filterAttrs (n: v: isStateful v) myVms;
 
-  mountDatasets = lib.foldl' lib.recursiveUpdate { } (
-    lib.mapAttrsToList (
-      _: vm:
-      lib.mapAttrs' (
-        _: m:
-        lib.nameValuePair m.dataset {
-          properties = {
-            acltype = "posixacl";
-            xattr = "sa";
-          };
-        }
-      ) (vm.mounts or { })
-    ) myVms
-  );
+  # a mount can name a subdir to share just that much of its dataset.
+  # virtiofsd won't start on a missing source so those get mkdir'd
+  mountDatasets =
+    lib.concatMap (vm: lib.attrValues (vm.mounts or { })) (lib.attrValues myVms)
+    |> lib.groupBy (m: m.dataset)
+    |> lib.mapAttrs (
+      _: ms: {
+        properties = {
+          acltype = "posixacl";
+          xattr = "sa";
+        };
+        dirs = lib.unique (lib.concatMap (m: lib.optional (m ? subdir) m.subdir) ms);
+      }
+    );
   tapOf = name: "vm-${name}";
 
   checkSel =

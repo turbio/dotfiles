@@ -621,5 +621,17 @@
       vcpu = 4;
       mem = 3072;
     };
+    seed = {
+      host = "joast";
+      persistVar = true;
+      egress = true;
+      # just the one dir, the rest of enc/misc stays on the host
+      mounts."/media" = {
+        dataset = "enc/misc";
+        subdir = "media";
+      };
+      vcpu = 4;
+      mem = 8192;
+    };
   };
 }

@@ -468,6 +468,8 @@
         }
         { vm = "bigbuild"; }
       ];
+      # turbio is 1000 on both sides so it's just joast's ~/src
+      mounts."/home/turbio/src".dataset = "enc/code";
       vcpu = 64;
       # balloons, so a ceiling not a reservation
       mem = 204800;

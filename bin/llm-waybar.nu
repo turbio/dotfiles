@@ -28,9 +28,10 @@ def main [] {
   exit 1
 }
 
+# 3 a minute gets 429'd after a few minutes
 def "main claude" [--fetch] {
   let creds_path = $"($env.HOME)/.claude/.credentials.json"
-  poll claude $fetch 20sec {|| claude_usage $creds_path }
+  poll claude $fetch 1min {|| claude_usage $creds_path }
 }
 
 def "main openai" [--fetch] {
@@ -73,15 +74,20 @@ def poll [name: string, fetching: bool, fastest: duration, fetch: closure] {
   mut last_change = (date now)
   mut prev_sig = ""
   mut fails = 0
+  # nobody says what their rate limit is, so every failure doubles how long
+  # we wait between asks and it creeps back down while things work
+  mut floor = $fastest
 
   loop {
     let usage = do $fetch
 
     if $usage == null {
       $fails = $fails + 1
+      $floor = [($floor * 2) 10min] | math min
       let backoff = [2min 5min 10min 20min] | get ([$fails 4] | math min | $in - 1)
       log $"no usage, backoff ($backoff)"
-      emit $last '{"text": ""}'
+      # a bad fetch or two isn't worth blinking outta the bar over
+      if $fails >= 3 { emit $last '{"text": ""}' }
       sleep $backoff
       continue
     }
@@ -113,7 +119,8 @@ def poll [name: string, fetching: bool, fastest: duration, fetch: closure] {
     } else {
       5min
     }
-    sleep ([$wait $fastest] | math max)
+    sleep ([$wait $floor] | math max)
+    $floor = [($floor * 0.9) $fastest] | math max
   }
 }
 

@@ -1,0 +1,46 @@
+From: Jonathan Conder <jonathan.conder@canonical.com>
+Date: Thu, 12 Nov 2026 11:32:57 +1300
+Subject: [PATCH] system/physmem: increase memfd-backed RAM alignment
+Message-Id: <20261111223257.86432-1-jonathan.conder@canonical.com>
+
+This is a VM boot optimisation for Linux systems with transparent huge
+pages enabled for shared memory. It shaves about 1.4s off a 13s boot.
+For nested VMs it reduces a 22.5s boot by about 4.6s.
+
+It applies to VMs using memory-backend-memfd, which LXD uses by default.
+Other backends can already use huge pages [1], but the memfd backend
+only will if allocations are aligned correctly. This patch fixes that.
+
+A drawback is that pc-dimm devices need to have sizes compatible with
+the new alignment. I could have limited the change to x86_64 + KVM only,
+which is the only configuration I've tested. It's already enabled for
+s390x + KVM. But I think any system can benefit from using huge pages.
+
+Disclaimer: I found this issue with LLM assistance. It located the part
+of the code responsible for alignment in the memfd backend, but I typed
+out the change myself.
+
+[1] https://linuxcontainers.org/incus/docs/main/explanation/performance_tuning/#virtual-machine-memory-allocation
+
+Signed-off-by: Jonathan Conder <jonathan.conder@canonical.com>
+---
+ system/physmem.c | 6 +-----
+ 1 file changed, 1 insertion(+), 5 deletions(-)
+
+diff --git a/system/physmem.c b/system/physmem.c
+index a7300bb9d9..758469bb3a 100644
+--- a/system/physmem.c
++++ b/system/physmem.c
+@@ -1730,11 +1730,7 @@ static void *file_ram_alloc(RAMBlock *block,
+         return NULL;
+     }
+     block->mr->align = MAX(block->page_size, block->mr->align);
+-#if defined(__s390x__)
+-    if (kvm_enabled()) {
+-        block->mr->align = MAX(block->mr->align, QEMU_VMALLOC_ALIGN);
+-    }
+-#endif
++    block->mr->align = MAX(block->mr->align, QEMU_VMALLOC_ALIGN);
+ 
+     if (memory < block->page_size) {
+         error_setg(errp, "memory size 0x" RAM_ADDR_FMT " must be equal to "

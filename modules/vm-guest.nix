@@ -19,7 +19,11 @@
     # files, mkstemp): the handle of an unlinked inode is gone, every read on
     # the still-open fd fails with ESTALE, and it surfaced 2026-09-29 as
     # grafana 13's migration dying with "disk I/O error". O_PATH descriptors
-    # cost one fd per inode; the rlimit microvm.nix sets is 1M.
+    # cost one fd per inode (the rlimit microvm.nix sets is 1M), which large
+    # guests hit walking /nix/.ro-store (bigbuild hit 1,048,068 fuse_inodes
+    # -> ENFILE on 2026-12-02). readonly shares never unlink, so keep "never"
+    # as the default for writable shares and override to "prefer" per readonly
+    # share below.
     virtiofsd.inodeFileHandles = "never";
 
     interfaces = [
@@ -44,6 +48,8 @@
         tag = "ro-store";
         source = "/nix/store";
         mountPoint = "/nix/.ro-store";
+        # readonly, never unlinks -> file handles avoid pinning 1 fd per store inode
+        extraArgs = [ "--inode-file-handles=prefer" ];
       }
     ]
     ++ lib.optional (vm.persistVar or false) {
@@ -57,12 +63,14 @@
       tag = "mnt${lib.replaceStrings [ "/" ] [ "-" ] guestPath}";
       source = inventory.storage.datasetPath m.dataset + lib.optionalString (m ? subdir) "/${m.subdir}";
       mountPoint = guestPath;
+      extraArgs = lib.optional (m.readOnly or false) "--inode-file-handles=prefer";
     }) (vm.mounts or { })
     ++ lib.optional ((vm.secrets or [ ]) != [ ]) {
       proto = "virtiofs";
       tag = "host-secrets";
       source = "/run/vm-secrets/${vm.name}";
       mountPoint = "/run/host-secrets";
+      extraArgs = [ "--inode-file-handles=prefer" ];
     };
   };
 

@@ -178,6 +178,12 @@ in
     (lib.mkIf cfg.enable {
       microvm.host.enable = true;
 
+      nixpkgs.overlays = [
+        (final: prev: {
+          qemu_kvm = import ../packages/qemu-thp.nix { inherit (prev) qemu_kvm; };
+        })
+      ];
+
       zfs.pools.${inv.storage.pool}.datasets = lib.mkIf (statefulVms != { } || mountDatasets != { }) (
         {
           ${inv.storage.vmsDataset} = {

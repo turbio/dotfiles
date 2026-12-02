@@ -7,6 +7,8 @@
 
   services.fstrim.enable = true;
 
+  boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
+
   nix.enable = lib.mkForce true;
   nix.settings.experimental-features = [
     "nix-command"

@@ -2,7 +2,8 @@
 
 # account usage for the bar. each provider turns its usage api into:
 #   { windows: [{ name, pct, len, left }], notes: [string] }
-# first window is the short one that gets the pace arrow
+# first window is the short one that gets the pace arrow. a fetch that got
+# told no is just { code }
 
 # same client claude code logs in with
 const CLAUDE_CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
@@ -28,10 +29,11 @@ def main [] {
   exit 1
 }
 
-# 3 a minute gets 429'd after a few minutes
+# the limit's per account and every open claude code polls this thing too.
+# after a lil burst there's about one ask per 3-5min left over for us
 def "main claude" [--fetch] {
   let creds_path = $"($env.HOME)/.claude/.credentials.json"
-  poll claude $fetch 1min {|| claude_usage $creds_path }
+  poll claude $fetch 5min {|| claude_usage $creds_path }
 }
 
 def "main openai" [--fetch] {
@@ -74,17 +76,19 @@ def poll [name: string, fetching: bool, fastest: duration, fetch: closure] {
   mut last_change = (date now)
   mut prev_sig = ""
   mut fails = 0
-  # nobody says what their rate limit is, so every failure doubles how long
-  # we wait between asks and it creeps back down while things work
+  # nobody says what their rate limit is, so every 429 doubles how long we
+  # wait between asks and it creeps back down while things work
   mut floor = $fastest
 
   loop {
     let usage = do $fetch
 
-    if $usage == null {
+    if ($usage | get -o windows) == null {
       $fails = $fails + 1
-      $floor = [($floor * 2) 10min] | math min
-      let backoff = [2min 5min 10min 20min] | get ([$fails 4] | math min | $in - 1)
+      if ($usage | get -o code) == 429 { $floor = [($floor * 2) 30min] | math min }
+      let step = [2min 5min 10min 20min] | get ([$fails 4] | math min | $in - 1)
+      # no point retrying sooner than we'd normally ask
+      let backoff = [$step $fastest] | math max
       log $"no usage, backoff ($backoff)"
       # a bad fetch or two isn't worth blinking outta the bar over
       if $fails >= 3 { emit $last '{"text": ""}' }
@@ -211,7 +215,7 @@ def claude_usage [creds_path: string]: nothing -> any {
   }
   if $r.code != 200 or $r.body == null {
     log $"fetch failed code=($r.code)"
-    return null
+    return { code: $r.code }
   }
 
   let u = $r.body
@@ -313,7 +317,7 @@ def codex_usage [auth_path: string]: nothing -> any {
   }
   if $r.code != 200 or $r.body == null {
     log $"fetch failed code=($r.code)"
-    return null
+    return { code: $r.code }
   }
 
   let u = $r.body
@@ -412,7 +416,7 @@ def codex_token [auth_path: string, force: bool]: nothing -> any {
 
 def agy_usage []: nothing -> any {
   let q = agy_fetch
-  if $q == null { return null }
+  if ($q | get -o models) == null { return $q }
   let now = date now
 
   # every gemini model points at the same 5h pool, or at least a few of em
@@ -484,7 +488,7 @@ def agy_fetch []: nothing -> any {
     log $"quota fetch failed code=($models.code)"
     # wrong project? forget it and ask again next time
     if $models.code >= 400 and $models.code < 500 { rm -f (agy_state_path) }
-    return null
+    return { code: $models.code }
   }
 
   { plan: $account.plan, models: ($models.body | get -o models | default {}), summary: ($summary.body | default {}) }

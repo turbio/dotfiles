@@ -13,6 +13,8 @@ let
       "${lib.makeBinPath [
         pkgs.curl
         pkgs.gnugrep
+        # flock
+        pkgs.util-linux
         # secret-tool
         pkgs.libsecret
       ]}"
@@ -96,11 +98,7 @@ in
   };
 
   "custom/claude" = {
-    exec = lib.getExe (
-      pkgs.writers.writeNuBin "claude-waybar"
-        { makeWrapperArgs = [ "--prefix" "PATH" ":" "${lib.makeBinPath [ pkgs.inotify-tools ]}" ]; }
-        (builtins.readFile ./bin/claude-waybar.nu)
-    );
+    exec = "${lib.getExe llm-waybar} claude";
     format = "✻ {}";
     return-type = "json";
   };

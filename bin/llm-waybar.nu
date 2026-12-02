@@ -1,9 +1,13 @@
 #!/usr/bin/env nu
 
-# claude-waybar.nu but for the other guys. each provider turns its account
-# usage api into:
+# account usage for the bar. each provider turns its usage api into:
 #   { windows: [{ name, pct, len, left }], notes: [string] }
 # first window is the short one that gets the pace arrow
+
+# same client claude code logs in with
+const CLAUDE_CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
+const CLAUDE_USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
+const CLAUDE_TOKEN_URL = "https://platform.claude.com/v1/oauth/token"
 
 # lifted outta the codex binary
 const CODEX_CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann"
@@ -20,34 +24,51 @@ def log [msg: string] {
 }
 
 def main [] {
-  print -e "usage: llm-waybar <openai|gemini>"
+  print -e "usage: llm-waybar <claude|openai|gemini>"
   exit 1
 }
 
-def "main openai" [] {
+def "main claude" [--fetch] {
+  let creds_path = $"($env.HOME)/.claude/.credentials.json"
+  poll claude $fetch 20sec {|| claude_usage $creds_path }
+}
+
+def "main openai" [--fetch] {
   let auth_path = ($env.CODEX_HOME? | default $"($env.HOME)/.codex") | path join auth.json
-  poll openai 20sec {|| codex_usage $auth_path }
+  poll openai $fetch 20sec {|| codex_usage $auth_path }
 }
 
 # google is twitchy about other stuff riding on antigravity logins and these
 # are 5h windows anyway, so go slow
-def "main gemini" [] {
-  poll gemini 5min {|| agy_usage }
+def "main gemini" [--fetch] {
+  poll gemini $fetch 5min {|| agy_usage }
 }
 
-def poll [name: string, fastest: duration, fetch: closure] {
-  let pidfile = $"/tmp/($name)-waybar.pid"
+# waybar runs a copy of every module per monitor and token refreshes rotate,
+# so only one of us gets to talk to the api. whoever's holding the lock does
+# the fetching, the rest just repeat its last line
+def poll [name: string, fetching: bool, fastest: duration, fetch: closure] {
+  let dir = $env.XDG_RUNTIME_DIR? | default /tmp | path join llm-waybar
+  mkdir $dir
+  let last = $dir | path join $"($name).json"
 
-  # token refreshes rotate so there can only be one of us
-  if ($pidfile | path exists) {
-    let old_pid = try { open $pidfile | str trim | into int } catch { 0 }
-    let cmd = try { open --raw $"/proc/($old_pid)/cmdline" } catch { "" }
-    if $old_pid != $nu.pid and ($cmd | str contains waybar) {
-      log $"killing old instance pid=($old_pid)"
-      try { kill $old_pid }
+  if not $fetching {
+    mut shown = ""
+    loop {
+      # bails with 75 if someone else has the lock. otherwise that's us
+      # fetching, and it only comes back if the fetcher died
+      try { ^flock -n -E 75 ($dir | path join $"($name).lock") $nu.current-exe $env.CURRENT_FILE $name --fetch }
+      let line = try { open --raw $last | str trim } catch { "" }
+      if $line != "" and $line != $shown {
+        print $line
+        $shown = $line
+      }
+      sleep 5sec
     }
   }
-  $"($nu.pid)" | save -f $pidfile
+
+  # whatever's in there is from the last fetcher
+  rm -f $last
 
   mut last_change = (date now)
   mut prev_sig = ""
@@ -60,7 +81,7 @@ def poll [name: string, fastest: duration, fetch: closure] {
       $fails = $fails + 1
       let backoff = [2min 5min 10min 20min] | get ([$fails 4] | math min | $in - 1)
       log $"no usage, backoff ($backoff)"
-      print '{"text": ""}'
+      emit $last '{"text": ""}'
       sleep $backoff
       continue
     }
@@ -76,9 +97,9 @@ def poll [name: string, fastest: duration, fetch: closure] {
     # nobody's using it, get outta the bar
     let idle = $now - $last_change
     if $idle > 1hr or ($usage.windows | is-empty) {
-      print '{"text": ""}'
+      emit $last '{"text": ""}'
     } else {
-      render $usage | print
+      emit $last (render $usage)
     }
 
     let wait = if $idle > 1hr {
@@ -94,6 +115,13 @@ def poll [name: string, fastest: duration, fetch: closure] {
     }
     sleep ([$wait $fastest] | math max)
   }
+}
+
+def emit [last: string, line: string] {
+  print $line
+  # mv so nobody reads half a line
+  $line | save -f $"($last).tmp"
+  ^mv -f $"($last).tmp" $last
 }
 
 def render [u: record]: nothing -> string {
@@ -149,8 +177,9 @@ def curl_authed [url: string, headers: list<string>, body?: string]: nothing -> 
   $headers | str join "\n" | ^curl -s -m 30 -w "\n%{http_code}" -H @- ...$post $url | complete | curl_parse
 }
 
-def curl_post [url: string, body: string]: nothing -> record {
-  $body | ^curl -s -m 30 -w "\n%{http_code}" -d @- $url | complete | curl_parse
+def curl_post [url: string, body: string, type?: string]: nothing -> record {
+  let headers = if $type == null { [] } else { [-H $"Content-Type: ($type)"] }
+  $body | ^curl -s -m 30 -w "\n%{http_code}" ...$headers -d @- $url | complete | curl_parse
 }
 
 def curl_parse []: record -> record {
@@ -160,6 +189,108 @@ def curl_parse []: record -> record {
     code: (try { $lines | last | str trim | into int } catch { 0 })
     body: (try { $lines | drop 1 | str join "\n" | from json } catch { null })
   }
+}
+
+def claude_usage [creds_path: string]: nothing -> any {
+  mut token = claude_token $creds_path false
+  if $token == null { return null }
+
+  mut r = claude_fetch $token
+  if $r.code == 401 {
+    log "401, forcing refresh"
+    $token = claude_token $creds_path true
+    if $token == null { return null }
+    $r = claude_fetch $token
+  }
+  if $r.code != 200 or $r.body == null {
+    log $"fetch failed code=($r.code)"
+    return null
+  }
+
+  let u = $r.body
+  let now = date now
+  let windows = [[key len]; [five_hour 5hr] [seven_day 7day]] | each {|w|
+    let v = $u | get -o $w.key | default {}
+    let reset = $v | get -o resets_at
+    {
+      name: (window_name $w.len)
+      pct: ($v | get -o utilization | default 0)
+      len: $w.len
+      # no reset time till something's been used, so the whole window's left
+      left: (if $reset == null { $w.len } else { ($reset | into datetime) - $now })
+    }
+  }
+
+  # per model limits
+  let models = [[key name]; [seven_day_opus opus] [seven_day_sonnet sonnet]] | each {|m|
+    let v = $u | get -o $m.key
+    if $v != null { $"($m.name) 7d: ($v | get -o utilization | default 0 | math round)%" }
+  } | compact
+
+  let spend = $u | get -o spend | default {}
+  let extra = if ($spend | get -o enabled | default false) {
+    # minor units, aka cents
+    let used = ($spend | get -o used.amount_minor | default 0) / 100 | math round --precision 2
+    let limit = ($spend | get -o limit.amount_minor | default 0) / 100 | math round --precision 2
+    [$"extra: $($used)/$($limit)"]
+  } else { [] }
+
+  { windows: $windows, notes: [...$models ...$extra] }
+}
+
+def claude_fetch [token: string]: nothing -> record {
+  curl_authed $CLAUDE_USAGE_URL [
+    $"Authorization: Bearer ($token)"
+    "Content-Type: application/json"
+  ]
+}
+
+# -> access token
+# claude code refreshes its own, so same as codex this only ends up
+# refreshing on boxes where claude never runs
+def claude_token [creds_path: string, force: bool]: nothing -> any {
+  let creds = try { open --raw $creds_path | from json } catch { return null }
+  let oauth = $creds | get -o claudeAiOauth | default {}
+  let token = $oauth | get -o accessToken | default ""
+  if ($token | is-empty) { return null }
+
+  # expiresAt is ms
+  let now = (date now | into int) // 1_000_000
+  if not $force and ($oauth | get -o expiresAt | default 0) > ($now + 60000) {
+    return $token
+  }
+
+  let refresh = $oauth | get -o refreshToken | default ""
+  if ($refresh | is-empty) { log "no refresh token"; return null }
+  log "refreshing token"
+
+  let body = {
+    grant_type: refresh_token
+    refresh_token: $refresh
+    client_id: $CLAUDE_CLIENT_ID
+    scope: ($oauth | get -o scopes | default [] | str join " ")
+  } | to json -r
+  let r = curl_post $CLAUDE_TOKEN_URL $body application/json
+  let new = $r.body | default {} | get -o access_token | default ""
+  if $r.code != 200 or ($new | is-empty) {
+    log $"refresh failed code=($r.code)"
+    return null
+  }
+
+  # the old refresh token is dead now, gotta get this one back on disk or
+  # claude is logged out
+  let updated = $creds | upsert claudeAiOauth ($oauth | merge {
+    accessToken: $new
+    refreshToken: ($r.body | get -o refresh_token | default $refresh)
+    expiresAt: ($now + ($r.body | get -o expires_in | default 0) * 1000)
+  })
+  let tmp = $"($creds_path).waybar.tmp"
+  "" | save -f $tmp
+  ^chmod 600 $tmp
+  $updated | to json | save -f $tmp
+  ^mv -f $tmp $creds_path
+
+  $new
 }
 
 def codex_usage [auth_path: string]: nothing -> any {
@@ -354,11 +485,15 @@ def agy_fetch []: nothing -> any {
 
 # -> { access_token, expiry, client? }
 def agy_token [old: record]: nothing -> any {
+  # agy drops its login in a file when the keyring won't take it
+  let file = $"($env.HOME)/.gemini/antigravity-cli/antigravity-oauth-token"
   let stored = try {
     ^secret-tool lookup service gemini username antigravity | from json | get token
   } catch {
-    log "agy isn't logged in, nothing in the keyring"
-    return null
+    try { open --raw $file | from json | get token } catch {
+      log "agy isn't logged in, nothing in the keyring or its token file"
+      return null
+    }
   }
 
   let soon = (date now) + 1min

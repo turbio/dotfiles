@@ -10,6 +10,8 @@ let
   fontpick = pkgs.callPackage ../../packages/fontpick.nix { };
 in
 {
+  services.upower.enable = true;
+
   services.udev.extraRules = ''
     ACTION=="bind", SUBSYSTEM=="usb", ATTR{idVendor}=="258a", ATTR{idProduct}=="000c", TEST=="power/control", ATTR{power/control}="on", ATTR{power/wakeup}="disabled"
   '';

@@ -7,6 +7,9 @@
   #   rounding: niri's window corner radius
   #   touchscreen: input device name, adds niri's touchpad mode toggle
   #   compactBar: half height waybar
+  #   noctalia: noctalia as the bar, notifications and launcher, in place of
+  #     waybar, mako and fuzzel
+  #   naturalMouseScroll: reverse mouse scroll direction in niri
   machine ? { },
   ...
 }:
@@ -15,6 +18,28 @@ let
   gaps = machine.gaps or 10;
   rounding = machine.rounding or 6;
   compactBar = machine.compactBar or false;
+  noctalia = machine.noctalia or false;
+  naturalMouseScroll = machine.naturalMouseScroll or false;
+  # what draws the bar and notifications
+  shell =
+    if noctalia then
+      [ pkgs.noctalia ]
+    else
+      [
+        pkgs.waybar
+        pkgs.mako
+      ];
+  # the launcher and its dmenu mode, as niri spawn arguments
+  launcher =
+    if noctalia then
+      ''"${lib.getExe pkgs.noctalia}" "msg" "panel-toggle" "launcher"''
+    else
+      ''"${lib.getExe pkgs.fuzzel}"'';
+  dmenu =
+    if noctalia then
+      ''"${lib.getExe pkgs.noctalia}" "dmenu"''
+    else
+      ''"${lib.getExe pkgs.fuzzel}" "--dmenu"'';
   fontOr = default: if font == null then default else font;
   withFont =
     name: path: from:
@@ -271,6 +296,20 @@ in
       else
         style;
   };
+  noctalia = {
+    # the whole config dir rather than the module's lone config.toml, the
+    # palettes live in there too. changes made in the gui still land in
+    # ~/.local/state/noctalia/settings.toml and win over this
+    env.NOCTALIA_CONFIG_HOME = lib.mkForce "${pkgs.linkFarm "noctalia-config" [
+      {
+        name = "noctalia";
+        path = builtins.path {
+          path = ./config/noctalia;
+          name = "noctalia";
+        };
+      }
+    ]}";
+  };
   niri = {
     "config.kdl".content = ''
       input {
@@ -278,7 +317,11 @@ in
               tap
               click-method "clickfinger"
           }
-
+          ${lib.optionalString naturalMouseScroll ''
+            mouse {
+                natural-scroll
+            }
+          ''}
           focus-follows-mouse max-scroll-amount="10%"
       }
 
@@ -343,7 +386,7 @@ in
           Mod+Shift+Slash { show-hotkey-overlay; }
 
           Mod+Return { spawn "${lib.getExe pkgs.alacritty}"; }
-          Mod+Space { spawn "${lib.getExe pkgs.fuzzel}"; }
+          Mod+Space { spawn ${launcher}; }
 
           XF86AudioRaiseVolume allow-when-locked=true { spawn "${pkgs.wireplumber}/bin/wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "0.1+"; }
           XF86AudioLowerVolume allow-when-locked=true { spawn "${pkgs.wireplumber}/bin/wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "0.1-"; }
@@ -453,7 +496,7 @@ in
                   path = ./bin/niri-rename-workspace;
                   name = "niri-rename-workspace";
                 }
-              }";
+              }" ${dmenu};
           }
 
           ${lib.optionalString (machine ? touchscreen) ''
@@ -461,8 +504,7 @@ in
           ''}
       }
 
-      spawn-at-startup "${lib.getExe pkgs.waybar}"
-      spawn-at-startup "${lib.getExe pkgs.mako}"
+      ${lib.concatMapStringsSep "\n" (p: ''spawn-at-startup "${lib.getExe p}"'') shell}
       spawn-at-startup "${lib.getExe pkgs.xwayland-satellite}"
       spawn-at-startup "${lib.getExe pkgs.swaybg}" "-i" ".config/wallpaper"
       spawn-at-startup "${lib.getExe pkgs.swayidle}" "-w" "timeout" "300" "niri msg action power-off-monitors"
@@ -473,7 +515,7 @@ in
       }
 
       layer-rule {
-        match namespace="^notifications$"
+        match namespace="${if noctalia then "^noctalia-notification$" else "^notifications$"}"
 
         block-out-from "screencast"
       }

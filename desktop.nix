@@ -3,6 +3,7 @@ let
 in
 {
   hostname,
+  inventory,
   config,
   lib,
   localpkgs,
@@ -10,6 +11,9 @@ in
   ...
 }:
 let
+  packages = pkgs.callPackage ./packages.nix { inherit localpkgs; };
+  # see wrappers.nix
+  noctalia = inventory.machines.${hostname}.noctalia or false;
   # bash script to let dbus know about important env variables and
   # propagate them to relevent services run at the end of sway config
   # see
@@ -104,11 +108,16 @@ in
 
     services.journald.settings.Journal.MaxRetentionSec = "1week";
 
-    environment.systemPackages = (pkgs.callPackage ./packages.nix { inherit localpkgs; }).desktop ++ [
-      pkgs.android-tools
-      (lib.mkIf (desktop == "sway") dbus-sway-environment)
-      (lib.mkIf (desktop == "sway") configure-gtk)
-    ];
+    environment.systemPackages =
+      packages.desktop
+      ++ lib.optionals (!noctalia) packages.shell
+      ++ [
+        pkgs.android-tools
+        (lib.mkIf (desktop == "sway") dbus-sway-environment)
+        (lib.mkIf (desktop == "sway") configure-gtk)
+      ];
+
+    programs.noctalia.enable = noctalia;
 
     environment.sessionVariables = {
       GDK_BACKEND = "wayland";

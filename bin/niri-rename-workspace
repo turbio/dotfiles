@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
+# niri-rename-workspace [picker...]
+# the picker is any dmenu-alike, fuzzel unless told otherwise
+
+picker=("$@")
+[ ${#picker[@]} -eq 0 ] && picker=(fuzzel --dmenu)
 
 current_name="$(niri msg -j workspaces | jq '.[] | select (.is_focused and .is_active) | .name' -r)"
 
-next_name="$(echo "$current_name" | fuzzel --dmenu)"
+next_name="$(echo "$current_name" | "${picker[@]}")"
 
 if [ -z "$next_name" ]; then
 	niri msg action unset-workspace-name

@@ -204,9 +204,10 @@
       secrets = [ "userpassword" ];
       font = "FiraMono Nerd Font Mono";
       touchscreen = "NVTK0603:00 0603:F001";
-      compactBar = true;
+      noctalia = true;
       gaps = 0;
       rounding = 0;
+      naturalMouseScroll = true;
     };
     spooky = {
       arch = "x86_64-linux";

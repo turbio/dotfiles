@@ -58,7 +58,6 @@ rec {
       nixpkgs-fmt
       neovide
       pavucontrol
-      blueman
       pass
       gsettings-desktop-schemas
       lsb-release
@@ -73,14 +72,10 @@ rec {
       swaylock
       syncthingtray
 
-      # network manager tray
-      networkmanagerapplet
-
       # need pactl for sway stuff
       pulseaudio
 
       # waybar stuff
-      waybar-mpris
       playerctl
       libappindicator
 
@@ -100,10 +95,7 @@ rec {
 
       niri
       ghostty
-      mako
       alacritty
-      fuzzel
-      waybar
 
       slurp
       grim
@@ -125,6 +117,19 @@ rec {
       logisim
     ]
     ++ extra;
+
+  # the bar, notifications, launcher and applets. hosts on noctalia skip
+  # these, it does all of it itself
+  shell = with pkgs; [
+    waybar
+    waybar-mpris
+    mako
+    fuzzel
+
+    # network manager tray
+    networkmanagerapplet
+    blueman
+  ];
 
   core = with pkgs; [
     wget

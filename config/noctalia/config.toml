@@ -4,8 +4,6 @@ end = [ "media", "notifications", "clipboard", "network", "bluetooth", "volume",
 margin_ends = 0
 padding = 16
 radius = 0
-radius_bottom_left = 20
-radius_bottom_right = 20
 start = [ "launcher", "workspaces" ]
 thickness = 22
 
@@ -68,6 +66,7 @@ position = "top_right"
     media = false
 
 [shell]
+app_icon_color = "on_surface"
 button_borders = false
 font_family = "DroidSansM Nerd Font Mono"
 niri_overview_close_on_launch_enabled = true
@@ -95,6 +94,9 @@ format = "{:%H:%M %Z}"
 
 [widget.media]
 hide_when_no_media = true
+
+[widget.tray]
+colorize_icons = true
 
 [widget.workspaces]
 label_source = "name"

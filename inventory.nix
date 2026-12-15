@@ -116,6 +116,12 @@
     laji = {
       arch = "x86_64-linux";
       secrets = [ "userpassword" ];
+      lan.ip4 = "192.168.88.76";
+      lan.mac = "98:b7:85:23:b8:c8"; # bond0
+      lan.extra.aux = {
+        ip4 = "192.168.88.77";
+        mac = "3c:ec:ef:a0:96:76"; # eno1
+      };
       tailscale.ip4 = "100.100.206.103";
     };
 
@@ -464,6 +470,11 @@
           ports = [ 443 ];
         }
         { vm = "bigbuild"; }
+        # ssh
+        {
+          machine = "laji";
+          ports = [ 22 ];
+        }
       ];
       # turbio is 1000 on both sides so it's just joast's ~/src
       mounts."/home/turbio/src".dataset = "enc/code";

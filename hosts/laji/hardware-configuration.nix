@@ -1,38 +1,37 @@
 { modulesPath, ... }:
 {
-  imports = [ (modulesPath + "/installer/scan/not-detected.nix") ];
+  imports = [
+    (modulesPath + "/installer/scan/not-detected.nix")
+    ../../modules/netbootable_scratch.nix
+  ];
 
-  boot.loader.grub.enable = false;
+  netboot.macAddresses = [
+    "98:b7:85:23:b8:c8"
+    "98:b7:85:23:b8:c9"
+    "3c:ec:ef:a0:96:76"
+    "3c:ec:ef:a0:96:77"
+  ];
+  netboot.storeImageFormat = "erofs";
+  netboot.formatFirstAvailableDisk = true;
 
-  boot.initrd.systemd = {
-    emergencyAccess = true;
-  };
+  networking.useNetworkd = true;
 
-  disko.devices.disk.main = {
-    type = "disk";
-    device = "/dev/nvme0n1";
-    content = {
-      type = "gpt";
-      partitions = {
-        ESP = {
-          type = "EF00";
-          size = "500M";
-          content = {
-            type = "filesystem";
-            format = "vfat";
-            mountpoint = "/boot";
-            mountOptions = [ "umask=0077" ];
-          };
-        };
-        root = {
-          size = "100%";
-          content = {
-            type = "filesystem";
-            format = "ext4";
-            mountpoint = "/";
-          };
-        };
-      };
+  # the 10g sfps
+  networking.bonds.bond0 = {
+    interfaces = [
+      "enp98s0f0"
+      "enp98s0f1"
+    ];
+    driverOptions = {
+      mode = "802.3ad";
+      miimon = "100";
+      lacp_rate = "fast";
+      xmit_hash_policy = "layer3+4";
     };
   };
+  networking.interfaces.bond0.useDHCP = true;
+
+  systemd.network.networks."40-bond0".dhcpV4Config.RouteMetric = 100;
+  systemd.network.networks."40-bond0".ipv6AcceptRAConfig.RouteMetric = 100;
+  networking.interfaces.bond0.macAddress = "98:b7:85:23:b8:c8";
 }

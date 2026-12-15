@@ -613,7 +613,6 @@
       mounts = {
         "/tank/enc/misc".dataset = "enc/misc";
         "/tank/enc/photos".dataset = "enc/photos";
-        "/tank/enc/code".dataset = "enc/code";
         "/tank/enc/webcamlog".dataset = "enc/webcamlog";
       };
       secrets = [

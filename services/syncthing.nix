@@ -13,7 +13,6 @@ let
 
   allFolders = [
     "photos"
-    "code"
     "notes"
     "clips"
     "webcamlog"
@@ -21,7 +20,6 @@ let
 
   defaultPaths = {
     photos = "~/Pictures/photos";
-    code = "~/src";
     notes = "~/notes";
     clips = "~/Pictures/clip";
     webcamlog = "~/Pictures/webcamlog";
@@ -45,7 +43,6 @@ let
     itoh = {
       id = "YL2VOWW-XXW6YEW-GU6MD5H-LNYGDCU-3W7Q6LA-TR6ZGUW-O5U3JWJ-PPQADQJ";
       folders = [
-        "code"
         "notes"
         "clips"
         "webcamlog"

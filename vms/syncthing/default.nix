@@ -36,10 +36,6 @@ in
         enable = true;
         path = "/tank/enc/photos";
       };
-      "code" = {
-        enable = true;
-        path = "/tank/enc/code";
-      };
       "notes" = {
         enable = true;
         path = "/tank/enc/misc/notes";

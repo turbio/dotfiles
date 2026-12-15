@@ -309,6 +309,8 @@ in
         };
       }
     ]}";
+    # secret-tool: the headroom plugin reads agy's session out of the keyring
+    extraPackages = [ pkgs.libsecret ];
   };
   niri = {
     "config.kdl".content = ''
@@ -519,6 +521,18 @@ in
 
         block-out-from "screencast"
       }
+
+      ${lib.optionalString noctalia ''
+        // blur what's really under the bar and its panels, windows included.
+        // the default only ever shows a blurred wallpaper
+        layer-rule {
+          match namespace="^noctalia-(bar-.+|panel|attached-panel|notification|osd|dock)$"
+
+          background-effect {
+            xray false
+          }
+        }
+      ''}
     '';
   };
 }

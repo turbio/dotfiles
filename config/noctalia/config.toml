@@ -1,11 +1,16 @@
 [bar.default]
+background_opacity = 0.0
+capsule = true
+capsule_fill = "surface"
+capsule_opacity = 0.6
 center = []
-end = [ "media", "notifications", "clipboard", "network", "bluetooth", "volume", "brightness", "battery", "clock", "tray" ]
+end = [ "media", "usage", "notifications", "clipboard", "network", "bluetooth", "volume", "brightness", "battery", "clock", "tray" ]
 margin_ends = 0
 padding = 16
 radius = 0
-start = [ "launcher", "workspaces" ]
+start = [ "workspaces" ]
 thickness = 22
+widget_spacing = 2
 
 [calendar]
 enabled = true
@@ -65,6 +70,12 @@ position = "top_right"
     [osd.kinds]
     media = false
 
+[plugin_settings."ayagmar/headroom"]
+panel_placement = "floating"
+
+[plugins]
+enabled = [ "ayagmar/headroom" ]
+
 [shell]
 app_icon_color = "on_surface"
 button_borders = false
@@ -77,8 +88,13 @@ panel_anchor_bar = "default"
     speed = 2.0000000298023224
 
     [shell.panel]
-    launcher_placement = "attached"
+    control_center_placement = "floating"
+    launcher_placement = "floating"
+    launcher_position = "auto"
     open_near_click_control_center = true
+    session_placement = "floating"
+    transparency_mode = "glass"
+    wallpaper_placement = "floating"
 
 [theme]
 builtin = "Dracula"
@@ -98,7 +114,11 @@ hide_when_no_media = true
 [widget.tray]
 colorize_icons = true
 
+[widget.usage]
+type = "ayagmar/headroom:usage"
+
 [widget.workspaces]
+capsule = false
 label_source = "name"
 labels_only_when_occupied = true
 max_label_chars = 10

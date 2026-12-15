@@ -1,0 +1,127 @@
+diff --git a/src/shell/bar/bar.cpp b/src/shell/bar/bar.cpp
+index eac2b96..8efe68b 100644
+--- a/src/shell/bar/bar.cpp
++++ b/src/shell/bar/bar.cpp
+@@ -1519,6 +1519,44 @@ namespace {
+     });
+   }
+ 
++  // A fully transparent bar has no background to blur behind, so its blur follows the widget
++  // capsules instead: frosted pills over an untouched backdrop.
++  bool barBlurFollowsCapsules(const BarConfig& config) {
++    return config.compositorBlur && config.backgroundOpacity <= 0.0F;
++  }
++
++  std::vector<InputRect> barCapsuleBlurRegion(const BarInstance& instance) {
++    std::vector<InputRect> rects;
++    auto addRuns = [&rects](const std::vector<BarCapsuleRun>& runs) {
++      for (const auto& run : runs) {
++        if (run.shell == nullptr || run.bg == nullptr || !run.hasPaintedCapsuleBackground || !run.shell->visible()
++            || !run.bg->visible()) {
++          continue;
++        }
++        float absX = 0.0F;
++        float absY = 0.0F;
++        Node::absolutePosition(run.bg, absX, absY);
++        // Round inward so the blur never spills past the capsule's painted edge.
++        const int left = static_cast<int>(std::ceil(absX));
++        const int top = static_cast<int>(std::ceil(absY));
++        const int right = static_cast<int>(std::floor(absX + run.bg->width()));
++        const int bottom = static_cast<int>(std::floor(absY + run.bg->height()));
++        if (right <= left || bottom <= top) {
++          continue;
++        }
++        const Radii& radii = run.bg->style().radius;
++        const auto strips = Surface::tessellateRoundedRect(
++            left, top, right - left, bottom - top, radii.tl, radii.tr, radii.br, radii.bl
++        );
++        rects.insert(rects.end(), strips.begin(), strips.end());
++      }
++    };
++    addRuns(instance.startCapsuleRuns);
++    addRuns(instance.centerCapsuleRuns);
++    addRuns(instance.endCapsuleRuns);
++    return rects;
++  }
++
+ } // namespace
+ 
+ Bar::Bar() = default;
+@@ -3397,10 +3435,19 @@ void Bar::applyBarCompositorBlur(BarInstance& instance) const {
+     return;
+   }
+   if (!instance.barConfig.compositorBlur || !barContentVisuallyShown(instance)) {
++    instance.capsuleBlurRegion.reset();
+     instance.surface->clearBlurRegion();
+     return;
+   }
+ 
++  if (barBlurFollowsCapsules(instance.barConfig)) {
++    auto rects = barCapsuleBlurRegion(instance);
++    instance.surface->setBlurRegion(rects);
++    instance.capsuleBlurRegion = std::move(rects);
++    return;
++  }
++  instance.capsuleBlurRegion.reset();
++
+   if (instance.bg == nullptr) {
+     return;
+   }
+@@ -3426,6 +3473,15 @@ void Bar::applyBarCompositorBlur(BarInstance& instance) const {
+   instance.surface->setBlurRegion(blurStrips);
+ }
+ 
++// The capsules move whenever a widget resizes, so a transparent bar's blur is checked after every
++// layout pass and resent only when it actually changed.
++void Bar::syncBarCapsuleBlur(BarInstance& instance) const {
++  if (barBlurFollowsCapsules(instance.barConfig) && barContentVisuallyShown(instance)
++      && instance.capsuleBlurRegion != barCapsuleBlurRegion(instance)) {
++    applyBarCompositorBlur(instance);
++  }
++}
++
+ void Bar::startHideFadeOut(BarInstance& instance, bool immediate) {
+   if (instance.autoHideDisablePending || instance.smartAutoHidePinnedVisible) {
+     return;
+@@ -3721,6 +3777,7 @@ void Bar::updateWidgets(BarInstance& instance) {
+   if (instance.barConfig.deadZone.clickThrough) {
+     syncBarAutoHideInputRegion(instance);
+   }
++  syncBarCapsuleBlur(instance);
+ }
+ 
+ void Bar::prepareFrame(BarInstance& instance, bool needsUpdate, bool needsLayout) {
+@@ -3768,6 +3825,7 @@ void Bar::prepareFrame(BarInstance& instance, bool needsUpdate, bool needsLayout
+   if (instance.barConfig.deadZone.clickThrough) {
+     syncBarAutoHideInputRegion(instance);
+   }
++  syncBarCapsuleBlur(instance);
+ }
+ 
+ bool Bar::onPointerEvent(const PointerEvent& event) {
+diff --git a/src/shell/bar/bar.h b/src/shell/bar/bar.h
+index 9dfd3bb..afd7340 100644
+--- a/src/shell/bar/bar.h
++++ b/src/shell/bar/bar.h
+@@ -149,6 +149,7 @@ private:
+   void prepareFrame(BarInstance& instance, bool needsUpdate, bool needsLayout);
+   void updateWidgets(BarInstance& instance);
+   void applyBarCompositorBlur(BarInstance& instance) const;
++  void syncBarCapsuleBlur(BarInstance& instance) const;
+   void syncBarSlideLayerTransform(BarInstance& instance) const;
+   void syncBarAutoHideInputRegion(BarInstance& instance) const;
+   void syncBarExclusiveZone(BarInstance& instance);
+diff --git a/src/shell/bar/bar_instance.h b/src/shell/bar/bar_instance.h
+index 8797bf7..d68199f 100644
+--- a/src/shell/bar/bar_instance.h
++++ b/src/shell/bar/bar_instance.h
+@@ -86,6 +86,9 @@ struct BarInstance {
+   std::size_t attachedPopupCount = 0;
+   // Last region sent for dead_zone.click_through; skips resending an unchanged region every layout pass.
+   std::optional<std::vector<InputRect>> clickThroughInputRegion;
++  // Last capsule-shaped blur region sent for a fully transparent bar; skips resending an unchanged
++  // region every layout pass.
++  std::optional<std::vector<InputRect>> capsuleBlurRegion;
+ 
+   // Bar background, shadow, and layout sections (start/center/end along main axis)
+   Box* bg = nullptr;

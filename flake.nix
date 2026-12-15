@@ -153,6 +153,10 @@
           disko.nixosModules.disko
           {
             nixpkgs.overlays = [
+              # ahead of the wrappers, which wrap whatever noctalia they're handed
+              (final: prev: {
+                noctalia = import ./packages/noctalia-capsule-blur.nix { inherit (prev) noctalia; };
+              })
               (mkWrappersOverlay { machine = inventory.machines.${hostname}; })
               #inputs.nix.overlays.default
               (final: prev: {

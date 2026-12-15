@@ -19,7 +19,7 @@ let
 in
 {
   imports = [
-    #../../services/netboot_host.nix - TODO
+    ../../services/netboot_host.nix
     #../../services/nix-builders.nix
 
     ../../modules/ipmi-exporter.nix

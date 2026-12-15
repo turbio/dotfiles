@@ -6,6 +6,15 @@ let
     src = ./pixiectrl;
     vendorHash = null;
   };
+
+  # ipxe's own nic drivers never get link on laji's 10g card. snponly just
+  # rides the firmware driver of whatever nic pxe'd
+  ipxe-snponly = pkgs.ipxe.override {
+    embedScript = "${pkgs.pixiecore.src}/pixiecore/boot.ipxe";
+    enableDefaultPlatformTargets = false;
+    additionalTargets."bin-x86_64-efi/snponly.efi" = null;
+    firmwareBinary = "snponly.efi";
+  };
 in
 {
   users.users.pixiecore = {
@@ -18,6 +27,10 @@ in
     apiServer = "http://localhost:4242";
     dhcpNoBind = true;
     port = 8180;
+    extraArguments = [
+      "--ipxe-efi64"
+      "${ipxe-snponly}/snponly.efi"
+    ];
   };
 
   services.nfs.server = {

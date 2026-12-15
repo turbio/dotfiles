@@ -67,6 +67,30 @@ in
       "i40e"
       "be2net"
       "cxgb4"
+
+      # every other nic we're likely to meet
+      "tg3"
+      "bnx2"
+      "bnxt_en"
+      "e1000"
+      "igc"
+      "ice"
+      "r8169"
+      "atlantic"
+      "qede"
+      "sfc"
+      "enic"
+      "alx"
+      "atl1c"
+      "virtio_net"
+      "vmxnet3"
+
+      # usb dongles
+      "r8152"
+      "ax88179_178a"
+      "asix"
+      "cdc_ether"
+      "cdc_ncm"
     ];
 
     hardware.enableRedistributableFirmware = true;

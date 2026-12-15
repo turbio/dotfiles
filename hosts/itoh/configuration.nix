@@ -101,6 +101,14 @@
       };
     };
 
+  # let trim reach the ssd through luks, leaks which blocks are free
+  boot.initrd.luks.devices.crypted.allowDiscards = true;
+
+  services.btrfs.autoScrub = {
+    enable = true;
+    fileSystems = [ "/" ];
+  };
+
   services.syncthing.enable = true;
 
   services.cachefilesd = {
@@ -150,7 +158,7 @@
           size = "100%";
           content = {
             type = "filesystem";
-            format = "ext4";
+            format = "btrfs";
             #mountpoint = "/persist";
             mountpoint = "/";
             mountOptions = [

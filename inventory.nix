@@ -222,10 +222,6 @@
     crs326 = {
       lan.ip4 = "192.168.88.245";
     };
-    crs305 = {
-      # lives on the wan side of the ccr
-      wan.ip4 = "192.168.1.69";
-    };
     raritan-pdu-112.lan.ip4 = "192.168.88.246";
     raritan-pdu-113.lan.ip4 = "192.168.88.247";
   };

@@ -9,7 +9,6 @@ let
     inventory.appliances.crs326.lan.ip4
     "192.168.88.252"
     "192.168.50.1"
-    inventory.appliances.crs305.wan.ip4
   ];
 
   # blackbox large-payload icmp probes live in the pingexp vm (:9115). one job

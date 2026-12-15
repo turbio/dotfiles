@@ -4,7 +4,6 @@ let
   hosturls = {
     ccr2004 = "http://${inventory.appliances.ccr2004.lan.ip4}";
     crs326 = "http://${inventory.appliances.crs326.lan.ip4}";
-    crs305 = "http://${inventory.appliances.crs305.wan.ip4}";
   };
 in
 {

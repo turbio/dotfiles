@@ -22,10 +22,6 @@ let
       name = "crs326";
       address = inv.appliances.crs326.lan.ip4;
     }
-    {
-      name = "crs305"; # wan-side switch; the 2026-10 fcs/sfp fault lived here
-      address = inv.appliances.crs305.wan.ip4;
-    }
   ];
 
   # the full exporter config with a sentinel in place of the password;

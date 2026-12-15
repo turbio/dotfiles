@@ -5,7 +5,6 @@ let
   devices = [
     "ccr2004"
     "crs326"
-    "crs305"
   ];
 in
 {

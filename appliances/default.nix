@@ -6,7 +6,6 @@ let
   names = [
     "ccr2004"
     "crs326"
-    "crs305"
   ];
 
   device = d: (import (./. + "/${d}.nix") { inherit lib; }).resource;

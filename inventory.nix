@@ -129,9 +129,13 @@
       arch = "x86_64-linux";
       lan.ip4 = "192.168.88.82";
       lan.mac = "b8:83:03:7f:01:54"; # bond
-      lan.extra.mgmt = {
+      lan.extra.aux = {
         ip4 = "192.168.88.182";
-        mac = "94:40:c9:f2:36:74";
+        mac = "94:40:c9:f2:36:74"; # eno1
+      };
+      lan.extra.mgmt = {
+        ip4 = "192.168.88.243"; # ilo
+        mac = "94:40:c9:f2:36:72";
       };
     };
     zote = {

@@ -18,7 +18,9 @@
     enabledCollectors = [ "systemd" ];
     listenAddress = "0.0.0.0";
     port = 9100;
+    openFirewall = true;
   };
+  services.prometheus.exporters.ipmi.openFirewall = true;
 
   nix.settings = {
     build-dir = "/scratch/nix-build"; # TODO

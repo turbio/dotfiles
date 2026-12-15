@@ -1,5 +1,7 @@
 { pkgs, ... }:
 {
+  imports = [ ../../modules/ipmi-exporter.nix ];
+
   users.users.turbio = {
     openssh.authorizedKeys.keys = [
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPaSIYZYHcTVrctash3bTrayw2D4psofDHsbGZH3BxLP iphone" # TODO(turbio): key management
@@ -41,6 +43,7 @@
   boot.loader.efi.canTouchEfiVariables = true;
 
   networking.firewall.enable = true;
+  services.prometheus.exporters.ipmi.openFirewall = true;
 
   networking.nftables = {
     enable = true;

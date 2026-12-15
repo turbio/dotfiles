@@ -73,7 +73,8 @@ in
             labels.host = "zote";
           }
           {
-            targets = [ "ballos.int.turb.io:9290" ];
+            # bond0 has no link rn, go thru the 1g
+            targets = [ "aux.ballos.int.turb.io:9290" ];
             labels.host = "ballos";
           }
           {

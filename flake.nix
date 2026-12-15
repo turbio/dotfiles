@@ -75,6 +75,12 @@
     buildbot-nix.inputs.nixpkgs.follows = "nixpkgs";
 
     llm-agents.url = "github:numtide/llm-agents.nix/main";
+
+    lore = {
+      # local checkout while iterating; switch to forge/github url once pushed
+      url = "path:/home/turbio/src/lore";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =

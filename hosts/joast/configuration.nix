@@ -114,7 +114,31 @@ in
 
   vmhost.enable = true;
   intDns.enable = true;
-  intDns.localNames = [ "forge.turb.io" ];
+  intDns.localNames = [
+    "forge.turb.io"
+    "lore.turb.io"
+  ];
+
+  services.nginx.virtualHosts."lore.turb.io" = {
+    forceSSL = true;
+    useACMEHost = "turb.io";
+    http2 = true;
+
+    locations."/" = {
+      proxyPass = "http://${inventory.vms.lore.addr.ip4}:8080";
+      extraConfig = ''
+        proxy_http_version 1.1;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 300s;
+        client_max_body_size 4m;
+      '';
+    };
+  };
 
   services.nginx.virtualHosts."dots.turb.io" = {
     forceSSL = true;
@@ -515,6 +539,16 @@ in
       properties.sync = "disabled";
       properties.sharenfs = "rw=@${internalIp}:192.168.0.0/16,async";
     };
+    "enc/notes" = {
+      perms.owner = "turbio";
+      perms.group = "users";
+      perms.mode = "770";
+      properties = {
+        sync = "standard";
+        atime = "off";
+        compression = "lz4";
+      };
+    };
     "enc/molters" = {
       properties.sync = "standard";
       properties.sharenfs = "rw=@192.168.0.0/16,async,no_root_squash";
@@ -589,6 +623,14 @@ in
         autoprune = true;
       };
       "tank/enc/misc" = {
+        hourly = 24;
+        daily = 30;
+        monthly = 12;
+
+        autosnap = true;
+        autoprune = true;
+      };
+      "tank/enc/notes" = {
         hourly = 24;
         daily = 30;
         monthly = 12;

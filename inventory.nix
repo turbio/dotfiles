@@ -608,6 +608,7 @@
       allow = [ { network = "tailscale"; } ];
       mounts = {
         "/tank/enc/misc".dataset = "enc/misc";
+        "/tank/enc/notes".dataset = "enc/notes";
         "/tank/enc/photos".dataset = "enc/photos";
         "/tank/enc/webcamlog".dataset = "enc/webcamlog";
       };
@@ -618,6 +619,15 @@
       ];
       vcpu = 4;
       mem = 3072;
+    };
+    lore = {
+      host = "joast";
+      persistVar = true;
+      expose = [ { port = 8080; } ];
+      # zero outbound network: no egress, no allow
+      mounts."/tank/enc/notes".dataset = "enc/notes";
+      vcpu = 2;
+      mem = 1024;
     };
     seed = {
       host = "joast";

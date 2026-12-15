@@ -425,6 +425,23 @@
         "type": "github"
       }
     },
+    "lore": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796325255,
+        "narHash": "sha256-fLX7vRMcmFfXjT8ZRG01OcgJAUqeVuAs/MIjvh3cY/s=",
+        "path": "/home/turbio/src/lore",
+        "type": "path"
+      },
+      "original": {
+        "path": "/home/turbio/src/lore",
+        "type": "path"
+      }
+    },
     "lsp-lines-nvim": {
       "flake": false,
       "locked": {
@@ -697,6 +714,7 @@
         "github-copilot-vim": "github-copilot-vim",
         "livewallpaper": "livewallpaper",
         "llm-agents": "llm-agents",
+        "lore": "lore",
         "lsp-lines-nvim": "lsp-lines-nvim",
         "microvm": "microvm",
         "muble-vim": "muble-vim",

@@ -38,7 +38,7 @@ in
       };
       "notes" = {
         enable = true;
-        path = "/tank/enc/misc/notes";
+        path = "/tank/enc/notes";
       };
       "clips" = {
         enable = true;

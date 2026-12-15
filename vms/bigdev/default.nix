@@ -35,7 +35,6 @@ in
   # https://docs.kernel.org/admin-guide/mm/damon/reclaim.html
   boot.kernelParams = [
     "damon_reclaim.skip_anon=Y"
-    # us
     "damon_reclaim.min_age=600000000"
     "damon_reclaim.enabled=Y"
   ];

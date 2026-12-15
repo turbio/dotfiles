@@ -484,7 +484,7 @@
       mounts."/home/turbio/src".dataset = "enc/code";
       vcpu = 64;
       # balloons, so a ceiling not a reservation
-      mem = 204800;
+      mem = 65536;
       # MiB like mem. sparse image on enc/vms/bigdev, root lives on it
       rootDisk = 10 * 1024 * 1024;
       zfs = {
@@ -513,7 +513,7 @@
         }
       ];
       vcpu = 64;
-      mem = 204800;
+      mem = 65536;
       rootDisk = 10 * 1024 * 1024;
       zfs = {
         sync = "disabled";
@@ -574,6 +574,8 @@
         dataset = "enc/git";
         readOnly = true;
       };
+      # cgit.cgi wants ~350M a pop
+      mem = 1024;
     };
 
     # radicle = {

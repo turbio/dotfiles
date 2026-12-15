@@ -257,6 +257,9 @@ in
     interface = ref "routeros_interface_bridge.bridge1.name";
     address_pool = ref "routeros_ip_pool.dhcp.name";
     lease_time = "2d";
+    # newer routeros grew this knob and 400s on the empty value the provider
+    # sends when it's unset. just leave whatever the router has
+    lifecycle.ignore_changes = [ "dynamic_lease_identifiers" ];
   };
 
   resource.routeros_ip_dhcp_server_lease = lib.concatMapAttrs (

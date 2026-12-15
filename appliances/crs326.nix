@@ -5,6 +5,15 @@ let
 
   sfp = i: "sfp-sfpplus${toString i}";
 
+  # lacp pairs
+  bonds = {
+    bond0 = [ 9 10 ];
+    bond1 = [ 19 20 ];
+    bond2 = [ 17 18 ];
+    bond3 = [ 21 22 ];
+    bond4 = [ 23 24 ];
+  };
+
   bridgePorts =
     map
       (p: {
@@ -13,23 +22,16 @@ let
       })
       (
         map sfp (lib.range 1 8)
-        ++ map sfp (lib.range 11 18)
-        ++ map sfp (lib.range 21 24)
+        ++ map sfp (lib.range 11 16)
         ++ [
           "qsfpplus1-1"
           "qsfpplus2-1"
         ]
       )
-    ++
-      map
-        (b: {
-          key = b;
-          iface = ref "routeros_interface_bonding.${b}.name";
-        })
-        [
-          "bond0"
-          "bond1"
-        ];
+    ++ map (b: {
+      key = b;
+      iface = ref "routeros_interface_bonding.${b}.name";
+    }) (lib.attrNames bonds);
 
   lanMembers =
     map sfp (lib.range 1 24)
@@ -44,28 +46,13 @@ in
     comment = "defconf";
   };
 
-  resource.routeros_interface_bonding = {
-    bond0 = {
-      name = "bond0";
-      slaves = [
-        (sfp 9)
-        (sfp 10)
-      ];
-      mode = "802.3ad";
-      lacp_rate = "1sec";
-      transmit_hash_policy = "layer-3-and-4";
-    };
-    bond1 = {
-      name = "bond1";
-      slaves = [
-        (sfp 19)
-        (sfp 20)
-      ];
-      mode = "802.3ad";
-      lacp_rate = "1sec";
-      transmit_hash_policy = "layer-3-and-4";
-    };
-  };
+  resource.routeros_interface_bonding = lib.mapAttrs (name: ports: {
+    inherit name;
+    slaves = map sfp ports;
+    mode = "802.3ad";
+    lacp_rate = "1sec";
+    transmit_hash_policy = "layer-3-and-4";
+  }) bonds;
 
   resource.routeros_interface_list = {
     wan.name = "WAN";

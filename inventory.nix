@@ -649,10 +649,16 @@
     seed = {
       host = "joast";
       egress = true;
-      # just the one dir, the rest of enc/misc stays on the host
-      mounts."/media" = {
-        dataset = "enc/misc";
-        subdir = "media";
+      # just the specific subdirs, the rest of enc/misc and enc/redex stay on the host
+      mounts = {
+        "/media" = {
+          dataset = "enc/misc";
+          subdir = "media";
+        };
+        "/torrents" = {
+          dataset = "enc/redex";
+          subdir = "torrents";
+        };
       };
       vcpu = 4;
       mem = 8192;

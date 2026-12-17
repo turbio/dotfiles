@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Read or write the IMEI of a Quectel EG25-GC USB modem on Linux.
+# Disconnect WWAN and stop ModemManager first.
+#   modem-imei read           Print the current IMEI (default).
+#   modem-imei write <IMEI>   Confirm and write a 15-digit IMEI.
+
+set -euo pipefail
+export LC_ALL=C
+
+die() { echo "$*" >&2; exit 1; }
+usage() {
+    echo "Usage: modem-imei read | modem-imei write IMEI"
+    echo "Write prompts for confirmation. Disconnect WWAN and stop ModemManager first."
+}
+
+case ${1:-read} in
+    read) (( $# <= 1 )) || die "Expected read without arguments" ;;
+    write)
+        [[ $# == 2 && $2 =~ ^[0-9]{15}$ && $2 != 000000000000000 ]] ||
+            die "Expected a 15-digit IMEI"
+        target=$2
+        sum=0
+        for ((i=0; i<15; i++)); do
+            digit=${target:i:1}
+            (( i % 2 == 0 )) || digit=$((digit * 2))
+            sum=$((sum + digit / 10 + digit % 10))
+        done
+        (( sum % 10 == 0 )) || die "Invalid IMEI check digit"
+        ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+# Find the secondary AT port by USB interface number, regardless of ttyUSB numbering.
+ports=()
+for tty in /sys/class/tty/ttyUSB*; do
+    usb=$tty/device/../..
+    [[ -r $usb/idVendor && $(<"$usb/idVendor") == 2c7c &&
+       $(<"$usb/idProduct") == 0125 && $(<"$usb/product") == EG25-GC &&
+       $(<"$tty/device/../bInterfaceNumber") == 03 ]] || continue
+    ports+=("/dev/${tty##*/}")
+done
+(( ${#ports[@]} == 1 )) || die "Expected exactly one Quectel EG25-GC AT port"
+[[ -c ${ports[0]} ]] || die "Missing serial device ${ports[0]}"
+if systemctl is-active --quiet ModemManager.service; then
+    die "ModemManager is using the modem. Disconnect WWAN and stop ModemManager first."
+fi
+exec 3<>"${ports[0]}"
+flock -n 3 || die "Modem port busy"
+saved=$(stty -g <&3)
+trap 'stty "$saved" <&3 || true' EXIT
+stty raw -echo <&3
+
+at() {
+    local line deadline=$((SECONDS + 10))
+    reply=
+    printf '%s\r' "$1" >&3
+    while (( SECONDS < deadline )) && IFS= read -r -t 10 line <&3; do
+        line=${line%$'\r'}
+        case $line in
+            OK) return ;;
+            ERROR|'+CME ERROR:'*|'+CMS ERROR:'*) die "Modem rejected command: $line" ;;
+            *) if [[ $line =~ ^[0-9]{15}$ ]]; then reply=$line; fi ;;
+        esac
+    done
+    die "No final response from modem. Check the IMEI before retrying."
+}
+
+at AT+CGSN
+[[ -n $reply ]] || die "Modem returned no 15-digit IMEI"
+if [[ -z ${target:-} || $reply == "$target" ]]; then
+    echo "$reply"
+    exit 0
+fi
+
+printf 'Change IMEI from %s to %s? Type yes to write: ' "$reply" "$target" >&2
+read -r answer && [[ $answer == yes ]] || die "Cancelled"
+at "AT+EGMR=1,7,\"$target\""
+at AT+CGSN
+[[ $reply == "$target" ]] || die "Write acknowledged but readback differs. Recheck after a modem restart."
+echo "$reply"

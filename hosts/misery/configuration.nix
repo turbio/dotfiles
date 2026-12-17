@@ -22,8 +22,21 @@ in
     ./touchscreen-touchpad
   ];
 
-  # 4g module
   networking.modemmanager.enable = true;
+  networking.networkmanager.ensureProfiles.profiles.WWAN = {
+    connection = {
+      id = "WWAN";
+      type = "gsm";
+      autoconnect = true;
+      metered = 1;
+    };
+    gsm = {
+      sim-operator-id = "311480"; # verizon / us mobile warp
+      apn = "vzwinternet";
+      initial-eps-bearer-configure = false;
+      auto-config = false;
+    };
+  };
 
   systemd.services.kanata-internal.serviceConfig.ExecStartPre =
     "+${pkgs.acl}/bin/setfacl -m g:uinput:rw /dev/uinput";
